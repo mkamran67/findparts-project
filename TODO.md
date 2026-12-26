@@ -141,12 +141,23 @@ Repeat the steps for each real store once it is chosen and reviewed.
 
 ### Freshness and data quality
 - [x] [backend] Set a re-scrape cadence per store (prices and stock more often than catalog data).
+  Done: the cadence lives on the store definition and the store row; `ops/freshness.due_crawls`
+  queues what is due. A catalog crawl reads the whole store, so on 2026-12-25 it became monthly
+  (720 hours) for every store; prices keep their own daily crawl.
 - [x] [backend] Mark listings stale when not seen for a set time, and hide them from the API.
 - [x] [backend] Record price changes into `PriceHistory`.
 - [x] [backend] Handle removed products and redirects.
 - [x] [backend] Add data quality checks: missing prices, absurd prices, parts with no fitment, orphan listings.
 - [x] [backend] Expose scraper health metrics (success rate, parse failures, items per run, run duration) per store.
 - [x] [backend] Alert when a store's success rate drops or a run fails.
+- [x] [backend] A deals crawl per store: read the store's promotion page for the latest deals,
+  and skip the stores that have no deals page.
+  Done: `CrawlKind.DEALS` reads the store's promotion page weekly (`deals_interval_hours`) and
+  skips the stores whose profile names no `deals_pages`; its finds land in a `store_deal` row per
+  store and product URL with the deal and struck-through price, linked to the part when a listing
+  shares the URL, and a deal the page stops showing gets `gone_at`. Which stores have a deals page
+  is probed and recorded in `docs/scrapers.md` under "Deals pages": eBay yes, CARiD unverified
+  behind its rate limits, PartsGeek and Detroit Axle none.
 
 ### Hardening
 - [x] [backend] Cache hot read endpoints (HTTP caching headers plus an application cache if needed).
