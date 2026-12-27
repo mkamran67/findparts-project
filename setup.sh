@@ -68,6 +68,10 @@ uv run findparts seed categories
 if [ "$($DOCKER compose exec -T db psql -U findparts -d findparts -tAc 'SELECT count(*) FROM vehicle')" = "0" ]; then
     uv run findparts seed vehicles
 fi
+# Checked on its own, so a run that stopped between the two still gets them.
+if [ "$($DOCKER compose exec -T db psql -U findparts -d findparts -tAc 'SELECT count(engine) FROM vehicle')" = "0" ]; then
+    uv run findparts seed engines
+fi
 uv run findparts seed demo
 
 log "done"
