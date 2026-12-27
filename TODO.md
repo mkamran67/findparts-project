@@ -152,7 +152,7 @@ Repeat the steps for each real store once it is chosen and reviewed.
 - [x] [backend] Alert when a store's success rate drops or a run fails.
 - [x] [backend] A deals crawl per store: read the store's promotion page for the latest deals,
   and skip the stores that have no deals page.
-  Done: `CrawlKind.DEALS` reads the store's promotion page weekly (`deals_interval_hours`) and
+  Done: `CrawlKind.DEALS` reads the store's promotion page every eleven hours (`deals_interval_hours`) and
   skips the stores whose profile names no `deals_pages`; its finds land in a `store_deal` row per
   store and product URL with the deal and struck-through price, linked to the part when a listing
   shares the URL, and a deal the page stops showing gets `gone_at`. Which stores have a deals page
