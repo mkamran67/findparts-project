@@ -44,6 +44,9 @@ log "backend dependencies"
 cd findparts-backend
 uv sync --frozen --extra browser  # the browser fetcher crawls CARiD and PartsGeek
 
+# The seed commands below run on the host and read it. Never overwrite one that exists.
+[ -f .env ] || cp .env.example .env
+
 log "starting the backend: database, mail, migrations, api and worker"
 $DOCKER compose --profile app up -d --build db mail migrate api worker
 
