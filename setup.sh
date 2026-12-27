@@ -25,8 +25,9 @@ if command -v apt-get >/dev/null 2>&1; then
         sudo usermod -aG docker "$USER" || true
     fi
 
-    log "node 24 (the frontend's engines floor)"
-    if ! command -v node >/dev/null 2>&1 || [ "$(node -v | cut -d. -f1 | tr -d v)" -lt 24 ]; then
+    log "node 24.15 or later (the frontend's engines floor)"
+    if ! command -v node >/dev/null 2>&1 ||
+        [ "$(printf '%s\n' v24.15.0 "$(node -v)" | sort -V | head -n 1)" != v24.15.0 ]; then
         curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
         sudo apt-get install -y -qq nodejs
     fi
