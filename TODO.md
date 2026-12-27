@@ -10,7 +10,7 @@ Bugs are first reproduced end to end, in a browser, the way a shopper would hit 
 Tick items off as they land.
 Phases are in the order the work happens, across both repos, from nothing to a complete product.
 1. Part 1 (Phases 1 to 13) is built.
-2. Part 2 (Phases 14 to 19) can be built now, without waiting for anyone.
+2. Part 2 (Phases 14 to 19, and Phase 25) can be built now, without waiting for anyone.
 3. Part 3 (Phases 20 to 24) needs a person, an account or a store's approval, and ends in production.
 
 Production gets every feature in this file; nothing is left for "after launch".
@@ -941,6 +941,45 @@ Nothing is shown before it passes the check.
 - [x] [both] End-to-end test: post a link, see it shown with the username, see a second shopper refused as a duplicate, and see an unsuitable one refused.
   Done: `e2e/post-flow.spec.ts` posts a link against a stub model, sees it shown with the username, a second
   shopper refused as a duplicate, an odd page overruled from the admin queue and an unsuitable one refused.
+
+## Phase 25 - Saved search alerts: the third scrape flow
+
+The third scrape flow: a search a shopper saved is refreshed, and its news announced.
+It is numbered after Part 3's phases because it was planned after them, but it is Part 2 work: it needs nothing from a person.
+The design is [ADR 0014](findparts-backend/docs/adr/0014-saved-search-alerts.md).
+
+- [x] [backend] Record the design as an ADR: the refresh trigger, the diff rule and the email channel.
+  Done: ADR 0014. A saved search is refreshed after every crawl that refreshed prices and when a shopper saves or opens one;
+  the diff compares the best offer (price plus shipping) across the whole result set against the best offer last shown;
+  the email goes through its own `search_emails` channel, separate from deal emails.
+- [x] [backend] Remember what was last shown: a `saved_search_state` row per shopper and saved search,
+  holding the best offer last mentioned, so the same news never arrives twice; and a `search_email` record row
+  so a retry never sends twice. One migration adds both plus the `search_emails` and `search_frequency` columns
+  on the email choices. Tests first.
+  Done: migration 0030 plus `SavedSearchState` and `SearchEmail` in `db/models.py`; `ops/saved_searches.py` tests.
+- [x] [backend] The service `ops/saved_searches.py`: the best offer across a saved search's whole result set
+  (only offers that fit a saved vehicle, only stores whose license allows their prices in emails), the news
+  (cheaper, cheaper at another store, back in stock), the sender with its frequency cap and unsubscribe, and
+  the refresh that re-queues the store searches through the on-demand path. Tests first, one per news kind.
+  Done: 13 tests in `tests/integration/test_saved_searches.py`, one per news kind and per cap.
+- [x] [backend] Wire the refresh and the news into the crawl tasks, so every crawl that refreshed prices
+  refreshes the saved searches and sends their due emails; a failing refresh never fails the crawl.
+  Done: `crawl_store` and `crawl_url` call the refresh and the send after the deal scan, each swallowing its own failure.
+- [x] [backend] API surface: an endpoint that refreshes one shopper's saved searches (sweep the news on
+  current data, queue the store searches) and returns each search's news; saving a search queues its first
+  refresh. Regenerate the OpenAPI spec and cover both with contract tests.
+  Done: `POST /v1/shoppers/{shopper_id}/saved-searches/refresh`; the save queues too; the spec and the
+  frontend types are regenerated and contract-tested.
+- [x] [frontend] Account page: each saved search shows its latest news, a refresh button, and the new email
+  channel in the choices form (off until turned on); the privacy and terms copy names the channel.
+  Done: the news badge, `RefreshSearchesButton`, the `Search updates` channel and its frequency, and the copy.
+- [x] [frontend] Save moment: saving a search queues its first refresh, so the shopper hears back without waiting for the next crawl.
+  Done: `save_search` queues the first refresh; the account page also refreshes when it loads.
+- [x] [both] End-to-end test: sign in, save a tire search, drop a price, run the refresh, see the news on the
+  account page and the email in the mail catcher, follow its link, unsubscribe.
+  Done: `e2e/search-alerts.spec.ts`, two tests: the email end to end, and the news badge with its refresh button.
+- [x] [backend] Docs: the flow in the runbook, and `shortcut:` comments wherever the code defers.
+  Done: the runbook's "Saved search alerts" section and the shortcut comments in the tasks and the button.
 
 # Part 3 - Needs a person, an account or a store's approval
 
