@@ -144,6 +144,7 @@ Repeat the steps for each real store once it is chosen and reviewed.
   Done: the cadence lives on the store definition and the store row; `ops/freshness.due_crawls`
   queues what is due. A catalog crawl reads the whole store, so on 2026-12-25 it became monthly
   (720 hours) for every store; prices keep their own daily crawl.
+  Corrected 2026-12-27: eBay crawls every 4 hours again, because it has no price crawl and only searches for a few vehicles at a time.
 - [x] [backend] Mark listings stale when not seen for a set time, and hide them from the API.
 - [x] [backend] Record price changes into `PriceHistory`.
 - [x] [backend] Handle removed products and redirects.
@@ -156,7 +157,7 @@ Repeat the steps for each real store once it is chosen and reviewed.
   skips the stores whose profile names no `deals_pages`; its finds land in a `store_deal` row per
   store and product URL with the deal and struck-through price, linked to the part when a listing
   shares the URL, and a deal the page stops showing gets `gone_at`. Which stores have a deals page
-  is probed and recorded in `docs/scrapers.md` under "Deals pages": eBay yes, CARiD unverified
+  is probed and recorded in `docs/scrapers.md` under "Deals pages": eBay not read (its robots.txt bars crawlers), CARiD unverified
   behind its rate limits, PartsGeek and Detroit Axle none.
 
 ### Hardening
@@ -588,7 +589,7 @@ Copy this under a store when its work starts, in Phases 21 and 22.
   Done: a store file can say `marketplace=True`; the fit answer then ends in "as stated by the seller", and the part page says "As stated by the seller on eBay Motors".
   The label is left out as soon as a store that is not a marketplace says the same.
 - [x] [backend] Remove or refresh stored listings within the time the license allows.
-  Done: prices are refreshed every 4 hours, unseen listings are hidden after 5 to 6 hours, and listings and stored answers are deleted after 24 (`delete_after_hours`).
+  Done: prices are refreshed every 4 hours, unseen listings are hidden after 5 to 6 hours, and listings and stored answers are deleted after 23 to 24 (`delete_after_hours`).
   Assumption: the license could not be read, so 6 hours for showing and 24 for keeping are from memory; a person must confirm them before enabling the store.
   Deleting a listing also deletes its price history, reviews and clicks.
 
@@ -847,7 +848,7 @@ Until Phase 23 connects it, everything is built and tested with the local mail c
   unsent row instead of sending twice, and the news stays due until it is sent and remembered.
 - [x] [backend] Read the bounce and complaint notices from SES, check that they really come from Amazon, and stop writing to those addresses.
   Tested with written notices; a real one is checked in Phase 23.
-  Done: mail_health keeps a notice only when its sender really is Amazon's, and the addresses it names are
+  Done: `ops/sns.py` checks Amazon's signature and our own topic before mail_health keeps a notice, and the addresses it names are
   left alone by the deal emails and the flyers; the notices arrive through POST /v1/mail/notices.
 - [x] [backend] Alert the admins well before Amazon's limits, at 1% bounces or 0.05% complaints, and pause deal emails and flyers at 2% or 0.1%, so sign-in emails keep working.
   Done: mail_limits weighs the notices against the sent count, check_mail_limits alerts once per level per
@@ -899,7 +900,7 @@ Nothing is shown before it passes the check.
   time limits, and asks robots.txt first - an unreadable file says yes, a refused one sends it to a person.
   It is opened only when robots.txt allows it and the store has not refused or banned automated access; otherwise a person decides.
 - [x] [backend] For a post without a link, look for the store and part in our own catalog; if it is not there, a person decides.
-  Done: `catalog_part_by_text()` matches the words against our own catalog; a match approves, a miss waits in
+  Done: `catalog_part_by_text()` matches the words against our own catalog; a match still goes to the model, a miss waits in
   the admin queue.
 - [x] [backend] Check the post and page text with a small model, returning a fixed set of answers:
   Done: `post_check_prompt()` and `POST_CHECK_SCHEMA` ask Claude Haiku 5.5 through the shared `StructuredModel`
@@ -1127,7 +1128,7 @@ Each store gets its own scraper and follows the Phase 12 checklist, whose ten st
 Tick a store when its four sub-items are done, or when it is rejected (see "When a store says no" in Phase 20).
 The access route after each name is what to try first, from `docs/scrapers.md` and the terms checked in Phase 8; "crawl" always means only if the terms and robots.txt allow it.
 Within a wave, start with whichever store grants access first.
-No store here has been started: each waits for a feed, an API key, an agreement or a crawl approval, and a scraper written without seeing a store's data would be a guess.
+No store here has been started except PartsGeek, CARiD and Detroit Axle, whose scrapers were written from recorded pages: each of the others waits for a feed, an API key, an agreement or a crawl approval, and a scraper written without seeing a store's data would be a guess.
 
 ### Wave 2 - General parts and marketplaces
 - [ ] [backend] RockAuto (rockauto.com): agreement.
