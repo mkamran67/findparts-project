@@ -297,7 +297,7 @@ Every backend change keeps the API conventions in [ADR 0008](findparts-backend/d
 
 ### End to end
 - [x] [frontend] End-to-end tests against the real backend started with `docker compose --profile app up` and `make seed-sample`, from vehicle pick to buy link.
-  `e2e/api-backed.spec.ts`, run by `npm run test:e2e:api`; it skips itself when `FINDPARTS_API_URL` is unset.
+  `e2e/stack/api-backed.spec.ts`, run by `npm run test:e2e:api`, which starts an API and a database of its own.
 
 ## Phase 6 - Pages still to build
 
