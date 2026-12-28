@@ -990,23 +990,23 @@ Store applications can be sent at any time, and the sooner the better, because a
 ## Phase 20 - Your decisions, accounts and approvals
 
 ### Decisions already built on
-- [ ] [backend] (human) Choose the backend stack.
+- [x] [backend] (human) Choose the backend stack.
   Recommendation: Python 3.13, FastAPI, SQLAlchemy 2 + Alembic, PostgreSQL, httpx + Playwright for scraping.
   Python has the strongest scraping and parsing ecosystem.
-  Proposed in [ADR 0001](findparts-backend/docs/adr/0001-backend-stack.md) and built on; awaiting sign-off.
-- [ ] [backend] (human) Choose the job queue and scheduler (recommendation: a Postgres-backed queue such as Procrastinate, to avoid running Redis early on).
-  Proposed in [ADR 0002](findparts-backend/docs/adr/0002-job-queue.md) (Procrastinate) and built on; awaiting sign-off.
-- [ ] [backend] (human) Choose the launch region and currency (decides which stores and which vehicle data sources apply).
-  Proposed in [ADR 0003](findparts-backend/docs/adr/0003-launch-region.md) (US, USD, NHTSA vPIC); awaiting sign-off.
-- [ ] [backend] (human) Sign off ADR 0010, one scraper per store with the general scraper as backup, superseding [ADR 0004](findparts-backend/docs/adr/0004-first-stores.md), which chose shared adapters configured per store.
-  Drafted as Proposed in [ADR 0010](findparts-backend/docs/adr/0010-one-scraper-per-store.md); only the sign-off is left.
-- [ ] [backend] (human) Sign off ADR 0011, the fitment and vehicle spec model (Phase 11), using free data sources only.
+  Accepted on 2026-12-27 in [ADR 0001](findparts-backend/docs/adr/0001-backend-stack.md).
+- [x] [backend] (human) Choose the job queue and scheduler (recommendation: a Postgres-backed queue such as Procrastinate, to avoid running Redis early on).
+  Accepted on 2026-12-27 in [ADR 0002](findparts-backend/docs/adr/0002-job-queue.md) (Procrastinate).
+- [x] [backend] (human) Choose the launch region and currency (decides which stores and which vehicle data sources apply).
+  Accepted on 2026-12-27 in [ADR 0003](findparts-backend/docs/adr/0003-launch-region.md) (US, USD, NHTSA vPIC).
+- [x] [backend] (human) Sign off ADR 0010, one scraper per store with the general scraper as backup, superseding [ADR 0004](findparts-backend/docs/adr/0004-first-stores.md), which chose shared adapters configured per store.
+  Accepted on 2026-12-27 in [ADR 0010](findparts-backend/docs/adr/0010-one-scraper-per-store.md).
+- [x] [backend] (human) Sign off ADR 0011, the fitment and vehicle spec model (Phase 11), using free data sources only.
   A vehicle with no known spec shows "check your owner's manual" instead of a guess.
-  Drafted as Proposed in [ADR 0011](findparts-backend/docs/adr/0011-fitment-and-vehicle-specs.md); only the sign-off is left.
+  Accepted on 2026-12-27 in [ADR 0011](findparts-backend/docs/adr/0011-fitment-and-vehicle-specs.md).
 
 ### Hosting and vendors
 - [ ] [both] (human) Choose hosting for the API, worker, Postgres and the frontend, keeping the frontend close to the API, in the same region, so server-rendered pages stay fast.
-  Backend: proposed in [ADR 0006](findparts-backend/docs/adr/0006-hosting.md) (Fly.io with managed Postgres); awaiting sign-off.
+  Backend: accepted on 2026-12-27 in [ADR 0006](findparts-backend/docs/adr/0006-hosting.md) (Fly.io with managed Postgres).
   Frontend recommendation: Vercel, which supports Cache Components and Partial Prerendering with no extra work.
   Frontend alternative: Fly.io next to the API (ADR 0006) with `output: 'standalone'`, accepting that a shared cache handler is needed once there is more than one instance.
 - [x] [both] (human) Choose an email provider.
@@ -1456,7 +1456,7 @@ Production gets every feature above, so this phase starts when Phases 14 to 23 a
 A store that refused access counts as done.
 - [ ] [frontend] No demo data, placeholder images, fabricated reviews or unsupported marketing claims anywhere in the production build.
   Done: production refuses to run on demo data, and the claims nothing backs up are gone (trusted partners, "every store", where reviews come from), with `src/lib/catalog/claims.test.ts` guarding against new ones.
-  Waiting for the owner: own images to replace the two hotlinked from `readdy.ai` (home and maintenance), a real contact address instead of `hello@findparts.example`, and whether the contact page may promise a reply within a few working days.
+  Waiting for the owner: own images, or confirmed rights to the generated ones now stored in `public/` (home and maintenance), a real contact address instead of `hello@findparts.example`, and whether the contact page may promise a reply within a few working days.
 - [ ] [frontend] Only stores that passed the backend's legal review (ADR 0005) appear, and store names and logos are used as their agreements allow.
   Done: a store that is not enabled is hidden everywhere at once (offers, deals, prices, filters, buy links), tested in `tests/integration/api/test_disabled_store_api.py`; before, its old offers stayed visible.
   Waiting for people: the legal reviews and the terms for names and logos.
