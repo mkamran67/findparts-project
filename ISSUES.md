@@ -1,0 +1,305 @@
+# Issues
+
+Found by reading the code on 2026-12-27.
+One bullet per issue, most serious group first.
+"Confirmed" means the behaviour was reproduced by running that piece of code; everything else comes from reading.
+Backend paths are relative to `findparts-backend/src/findparts/`, unless they start with `findparts-backend/` or `findparts-frontend/`.
+
+## Critical: security and data loss
+
+- [x] `api/routes/admin.py:353-437`: `POST /v1/admin/mails` and every `/v1/admin/flyers` route have no admin check, so anyone who can reach the API can send any email from our address or mail all shoppers who opted in. **Fixed:** backend f4f6fe2, frontend fd11f3d.
+- [x] `api/routes/shoppers.py`: no `/v1/shoppers/{shopper_id}/...` route checks who is calling, so anyone with a shopper id can read, change, export or delete that account's data. **Fixed:** backend fa89e17.
+- [x] `api/routes/parts.py:131`: the public list of posts returns each `shopper_id`, which hands out the ids needed for the issue above. **Fixed:** backend f30e09c.
+- [x] `api/routes/usernames.py:40`: the username check and lookup have no authentication, and a new check can overwrite an admin's earlier decision for any shopper. **Fixed:** backend a0794bb.
+- [x] `api/routes/deals.py:50`, `ops/mail_health.py:85`: `POST /v1/mail/notices` trusts a `sender` value the caller writes in the body, so anyone can stop mail to any address or trigger the pause on all mail. **Fixed:** backend 676b4d4.
+- [x] `mail.py:35`: `has_extn("starttls")` is asked before EHLO and is always false, so STARTTLS never runs and the SMTP password is sent unencrypted or the login fails (confirmed). **Fixed:** backend 96e355b.
+- [x] `mail.py:36`: `starttls()` is called without an SSL context, so the mail server's certificate would not be verified even once the line above is fixed. **Fixed:** backend 96e355b.
+- [x] `posts.py:73-91`: the check that a posted link is public is bypassed by `http://x@127.0.0.1/`, `http://[::1]/`, `http://2130706433/` and `http://localhost./`, so a shopper can make the server fetch internal addresses (confirmed). **Fixed:** backend edce593.
+- [x] `posts.py:82`: a public DNS name that resolves to a private address also passes the public check. **Fixed:** backend edce593.
+- [x] `posts.py:108`: `robots_file` follows redirects without checking the new address and drops the port of the link. **Fixed:** backend edce593.
+- [x] `api/routes/parts.py:329`: `part_image` fetches a store-supplied address and follows redirects without checking for private addresses. **Fixed:** backend ee72286.
+- [x] `api/routes/parts.py:329`: `part_image` passes on any content type, so HTML or SVG with scripts can be served from the API's own origin. **Fixed:** backend ee72286.
+- [x] `posts.py:266-277`: a post without a link is approved without any moderation if its text contains the name of any catalog part. **Fixed:** backend 268ade5.
+- [x] `cli.py:175`: `seed demo` has no environment guard, and it deletes the listings, price history and clicks of real stores that have recorded pages. **Fixed:** backend 37abe3c.
+- [x] `findparts-backend/migrations/versions/20261223_0014_auth_schemas.py:27`: the sign-in database user gets the password `findparts` when `FINDPARTS_AUTH_DB_PASSWORD` is not set, silently and also in production. **Fixed:** backend 9921032.
+- [x] `findparts-frontend/src/lib/auth/shopper.ts:50`: `disablePrivateKeyEncryption` stores the shopper token signing key in plain text in the database. **Fixed:** frontend d0664fb.
+- [x] `findparts-frontend/src/lib/auth/admin.ts:108`: the admin token signing key is stored in plain text in the same way. **Fixed:** frontend d0664fb.
+- [x] `findparts-frontend/src/lib/auth/admin.ts:58`: the admin session check trusts the first `X-Forwarded-For` value, which the client can set. **Fixed:** frontend 45fd82b.
+- [x] `findparts-frontend/src/lib/auth/audit.ts:50`: the audit log records the same client-controlled address, so an attacker can write a false IP into it. **Fixed:** frontend 45fd82b.
+
+## High: features that do not work as intended
+
+- [x] `posts.py:159-164`: the daily post limit compares a date column with itself and so counts all posts ever, which means a shopper's 5th post in their lifetime and every later one is refused. **Fixed:** backend c4c89f0.
+- [x] `jobs/tasks.py:278`: the six-field cron `30 5 * * * *` runs `recheck_posts` every second for one minute each day, 60 runs instead of one (confirmed). **Fixed:** backend a878026.
+- [x] `db/models.py:798`, `catalog/cataloger.py:329`: changing a listing's delivery time from 2-3 days to 5-7 days raises an error because the new minimum is checked against the old maximum, so that listing can no longer be updated (confirmed). **Fixed:** backend 08fc7ee.
+- [x] `scraping/runner.py:613`: `_save_deals` runs once per page and marks everything it did not just see as gone, so with two or more deals pages each page removes the deals of the one before. **Fixed:** backend 43e7479.
+- [x] `scraping/runner.py:613`: a deals page whose layout changed gives zero entries, which marks all of the store's deals as gone while the run still counts as succeeded. **Fixed:** backend 43e7479.
+- [x] `scraping/shipping.py:79`: "Free shipping over $35" is saved as free shipping at cost 0, so totals and the cheapest offer are wrong for smaller orders (confirmed). **Fixed:** backend 26428a6.
+- [x] `scraping/shipping.py:52`: "Free shipping on $35+ orders" is saved with a shipping cost of 35 (confirmed). **Fixed:** backend 26428a6.
+- [x] `scraping/shipping.py:23`: "30-day returns" and "90 day warranty" are read as the delivery time (confirmed). **Fixed:** backend 26428a6.
+- [x] `stores/ebay.py:85`: no `catalog_interval_hours` is set, so eBay is crawled every 720 hours, while its listings go stale after 48 hours, are deleted after 72 and get no price crawl; the store is empty for most of each month. **Fixed:** backend 6756014.
+- [x] `stores/ebay.py:102`: `deals_pages` crawls `www.ebay.com/deals`, although the file says eBay may only be read through the API because its robots.txt bars crawlers. **Fixed:** backend 6756014.
+- [x] `stores/ebay.py:144`: every fetch adds the API bearer token, so the token is also sent with the request for the public deals page. **Fixed:** backend 6756014.
+- [x] `stores/ebay.py:93`: the comment says listings may be shown for 6 hours and kept for 24, but the values are 48 and 72, which may break the license. **Fixed:** backend 6756014.
+- [x] `stores/detroitaxle.py:21`: the vehicle in the URL is split at the last dash, so `ford-f-150` becomes make "Ford F", model "150" and the fitment is lost (confirmed). **Fixed:** backend d6bb458.
+- [x] `deals.py:171`, `ops/saved_searches.py:219`: "cheaper at another store" is sent whenever the best store changed, even if the price is the same or higher. **Fixed:** backend 1f27d11.
+- [x] `deals.py:169`, `ops/saved_searches.py:217`: a real drop at another store is labelled plain "cheaper". **Fixed:** backend 1f27d11.
+- [x] `deals.py:133`, `ops/saved_searches.py:188`: the remembered state only changes when mail is sent, so a part that goes out of stock and returns never triggers "back in stock". **Fixed:** backend 1f27d11.
+- [x] `deals.py:133`, `ops/saved_searches.py:188`: a price that rises and then falls again is never news, because the rise is not remembered. **Fixed:** backend 1f27d11.
+- [x] `deals.py:81`: `best_offer` ignores whether a store is enabled, so offers of disabled stores are emailed. **Fixed:** backend 1f27d11.
+- [x] `deals.py:81`: `best_offer` treats unknown stock and backorder as in stock. **Fixed:** backend 1f27d11.
+- [x] `deals.py:81`: `best_offer` compares used and new offers as if they were equal. **Fixed:** backend 1f27d11.
+- [x] `deals.py:235`, `ops/saved_searches.py:277`: the mail always says "in stock", even when the offer is not. **Fixed:** backend 1f27d11.
+- [x] `db/models.py:1036`: a shopper's `target_price` is saved and shown but no email or alert ever uses it. **Fixed:** backend 1f27d11.
+- [x] `deals.py:116`, `ops/saved_searches.py:109`: only exact fitment rows count, so oil, tires, batteries and universal parts are never news for a shopper with a saved vehicle. **Fixed:** backend 1f27d11.
+- [x] `ops/saved_searches.py:76`: only the text, category and vehicle of a saved search are used, so brand, price and condition filters are ignored for the best offer. **Fixed:** backend 9821291.
+- [x] `ops/saved_searches.py:95`: the same ignored filters are missing from the link in the mail. **Fixed:** backend 9821291.
+- [x] `ops/saved_searches.py:109`: a saved search for a vehicle that is not also a saved vehicle never gives news. **Fixed:** backend 1f27d11.
+- [x] `jobs/tasks.py:69`: `_scan_saved_parts` runs inside `session.begin()` while the code it calls commits, so with two or more shoppers it should fail on every crawl; its result is also thrown away. **Fixed:** backend 1f27d11.
+- [x] `deals.py:251`, `ops/saved_searches.py:293`: one failed email stops the whole run, and the next run stops at the same shopper again. **Fixed:** backend a77ed57.
+- [x] `ops/mail_health.py:45`: bounce limits use all-time counts, and once sending is paused the counts cannot recover, so the pause is permanent; one bounce in the first 50 mails is enough. **Fixed:** backend 99faa29.
+- [x] `ops/mail_health.py:97`: `check_mail_limits` is only called from the CLI and only logs, so admins are never alerted in production. **Fixed:** backend 99faa29.
+- [x] `api/routes/admin.py:438`: `send_flyer` commits after the last mail, so a failure halfway loses the record and a retry mails the same people again. **Fixed:** backend 8455b39.
+- [x] `api/routes/admin.py:438`: flyers carry no unsubscribe link or postal address, which marketing mail legally needs. **Fixed:** backend 8455b39.
+- [x] `api/routes/deals.py`: the unsubscribe link turns off deal mail but leaves flyers on. **Fixed:** backend 2c50bba.
+- [x] `posts.py:347`: `check_waiting_posts` commits once at the end, so one uncaught error (for example `httpx.InvalidURL`) loses the batch and the same post blocks the queue on every run. **Fixed:** backend 1dbac79.
+- [x] `posts.py:347`: calls made inside a batch are not added to the daily model limit, so the limit can be exceeded. **Fixed:** backend 1dbac79.
+- [x] `posts.py:121`: a page that is briefly unreachable is a permanent refusal. **Fixed:** backend 1dbac79.
+- [x] `posts.py:392`: one failed recheck hides an approved post for good, and nothing shows it again. **Fixed:** backend 1dbac79.
+- [x] `scraping/runner.py:313`, `catalog/reprocess.py:56`: both pass the built-in brand list, so brand aliases kept in the database are never used. **Fixed:** backend 89b86c2.
+- [x] `catalog/reprocess.py:39`: listings also get newer prices from result lists, so reprocessing an older product page can overwrite a newer price. **Fixed:** backend 89b86c2.
+- [x] `catalog/reprocess.py:31`: one product that fails to save ends the whole reprocessing run. **Fixed:** backend 89b86c2.
+- [x] `scraping/runner.py:517`: a page that failed with an HTTP error counts as done for the round, so a continued catalog crawl does not try it again until the next monthly round. **Fixed:** backend 385bb72.
+- [x] `scraping/runner.py:420`: products held back for a details page are lost when the daily budget runs out first, because the resumed run skips the pages that listed them. **Fixed:** backend 385bb72.
+- [x] `catalog/engines.py:41`: "2.0L L4" does not match "2.0 Liter" and "2.0L L4 Turbo" does not match "EcoBoost", so a part is shown as not fitting instead of unknown (confirmed). **Fixed:** backend 84fc3bf.
+- [x] `catalog/specs.py:52`: "12V AGM Battery Group 35 650 CCA" is read as battery group "12V" (confirmed). **Fixed:** backend b062fb2.
+- [x] `catalog/fitment_text.py:27`: "Camry (LE, SE)" is split at the comma into the model "Camry (LE" (confirmed). **Fixed:** backend 7b668a5.
+- [x] `adapters/jsonld.py:90`: prices with a thousands separator such as "1,299.00" are dropped (confirmed). **Fixed:** backend 9663a9e.
+- [x] `api/routes/shoppers.py:383`: deleting an account leaves its deal emails, deal states, flyer sends and post reports behind. **Fixed:** backend efdecd4.
+- [x] `api/routes/shoppers.py:369`: the data export omits posts, the username review and reports. **Fixed:** backend efdecd4.
+- [x] `usernames.py:93-96`: a blocked word at the start blocks the name, so "arsenal" and "dickson" are refused (confirmed). **Fixed:** backend 8a2cb0d.
+- [x] `usernames.py:110`: the allowed characters are checked after folding, so "j@ck" and "ca$h" pass (confirmed). **Fixed:** backend 8a2cb0d.
+- [x] `findparts-frontend/src/lib/auth/shopper.ts:68`: the username check only runs in our own `/api/usernames` route, so a shopper can call Better Auth's `update-user` endpoint directly and set any name, which is then shown next to their posts. **Fixed:** frontend 949b760.
+- [x] `findparts-frontend/src/lib/api/client.ts:88-96`: a retry sends the same `Request` object again, which throws "already been used" for every call with a body, so a 429 or 5xx on a POST or PUT becomes a crash (confirmed). **Fixed:** frontend d409171.
+- [x] `findparts-frontend/src/lib/api/client.ts:88-96`: requests without a body are retried even when they are not safe to repeat, so a 5xx while sending a flyer starts the sending again, up to three times. **Fixed:** frontend d409171.
+- [x] `findparts-frontend/src/app/api/admin/reviews/[review]/route.ts:68`: any missing or misspelled action approves the match, because approve is the fallback instead of an error. **Fixed:** frontend 9e21e82.
+- [x] `findparts-frontend/src/app/api/shopper/vehicles/route.ts:38`: a vehicle picked before signing in should move to the account on the first GET, but nothing in the app ever sends that GET, so it is never saved. **Fixed:** frontend 4463e3e.
+- [x] `findparts-frontend/src/features/home/Hero.tsx:100`: if a shopper picks a make and model but no year, the search silently uses the previously saved vehicle, so results are for the wrong car. **Fixed:** frontend 0070a76.
+- [x] `findparts-frontend/src/app/sitemap.ts`: the sitemap holds only the first page of the catalogue (`getPartIndex` asks for one page), so search engines are not told about most parts. **Fixed:** frontend fc8e8a2.
+- [x] `findparts-frontend/src/lib/auth/new-address.ts:71`: when an admin's IP address changes, the code updates `ip_address`, but the column in the session table is `ipAddress`, so the query fails, the request breaks and every retry emails all admins again (column name confirmed in the local database). **Fixed:** frontend 022bc36.
+- [x] `findparts-frontend/src/lib/auth/admin.ts`: nothing requires an admin to have an authenticator app, so an admin who never set one up gets in with only a password, against ADR 0012. **Fixed:** frontend 9bef924.
+- [x] `findparts-frontend/src/lib/catalog/api.ts` (`lookupVin`): any failure, also a timeout answer, a rate limit or a server error, is cached for a day as "VIN not found". **Fixed:** frontend a3e4b5a.
+- [x] `findparts-frontend/src/app/api/usernames/route.ts`: a username still waiting for review is saved and public at once, although the form tells the shopper it is not shown. **Fixed:** frontend 949b760.
+- [x] `findparts-backend/docker/api.Dockerfile:22`: uvicorn trusts `X-Forwarded-For` from anyone (`--forwarded-allow-ips=*`) and `fly.api.toml` leaves `FINDPARTS_TRUSTED_PROXY_COUNT` at 0, so a caller gets a new rate limit by sending a different made-up address each time; confirmed against the local Docker API. **Fixed:** backend c0bb780.
+- [x] `findparts-backend/scripts/backup.sh:35`: backups leave out database owners and permissions, and nothing puts them back after a restore, so the sign-in user `findparts_auth` cannot use the restored account tables and nobody can sign in until they are granted by hand. **Fixed:** backend 6eb304e.
+- [x] `setup.sh`: is described as safe to run again, but every run calls `seed demo`, which deletes the listings, price history and clicks of real stores that have recorded pages. **Fixed:** backend 37abe3c.
+- [x] `moderation.py:18`: the request sends the beta header `structured-outputs-2025-11-19`, but the Claude docs name `structured-outputs-2025-11-13` and say `output_format` returns a 400 error without it; the code turns any error into "no answer", so every post and username would wait for an admin. Not tried with a real key; the current form is `output_config.format`, with no beta header. **Fixed:** backend feaa34e.
+- [x] `api/routes/shoppers.py:425`: a shopper whose username still waits, was refused or was never picked can post, against the roadmap ("cannot post") and the text of the username form. **Fixed:** backend 05a04c0.
+- [x] `findparts-frontend/src/lib/api/client.ts:88`: after a temporary API error the client waits for the failed answer to close, which never happens under Next.js, so the page hangs for 10 seconds and then fails and the promised retry is never made. **Fixed:** frontend 840110f.
+- [x] `findparts-backend/src/findparts/api/routes/admin.py:719`: a duplicate post without a part (its part was removed) makes the post analytics page fail with a 500. **Fixed:** backend b6e8d58.
+- [x] findparts-frontend/src/app/api/shopper/saved-parts/route.ts:37: the target price is dropped on its way to the API, so setting a target price never saves. **Fixed:** frontend 698f0f9.
+
+## Medium: robustness, limits and correctness
+
+- [x] `posts.py:121`, `api/routes/parts.py:329`, `scraping/fetcher.py:181`: whole bodies are downloaded before any size limit applies, so a very large file can use up the memory. **Fixed:** backend 68d8470.
+- [x] `posts.py:139`: the crawler names itself with the placeholder address `findparts.example`. **Fixed:** backend f4f011a.
+- [x] `scraping/browser.py:91`: browser crawls use Camoucat, which disguises the browser, while robots.txt is checked as FindPartsBot; the store cannot tell who is crawling. **Fixed:** backend 7631f67.
+- [x] `scraping/browser.py:41`: the browser fetcher does not retry 429 or 5xx answers and ignores `Retry-After`. **Fixed:** backend d3ed6c3.
+- [x] `scraping/fetcher.py:103`: robots.txt is not checked for the address a redirect leads to. **Fixed:** backend e68cd23.
+- [x] `scraping/fetcher.py:154`: a `Retry-After` date without a time zone raises a `TypeError`. **Fixed:** backend ddb24a9.
+- [x] `scraping/runner.py`: some log lines carry full page addresses, while saved records have their secrets removed. **Fixed:** backend 5858d16.
+- [x] `adapters/jsonld.py:296`: a sitemap that answers with an error is treated as an empty one, so the crawl misses products without a recorded failure. **Fixed:** backend 0b20ecb.
+- [x] `adapters/jsonld.py:261`: the store's own `sku` is preferred over `mpn`, so matching can use a store number instead of the part number. **Fixed:** backend daa35f0.
+- [x] `adapters/jsonld.py:169`: a breadcrumb with a null position raises an error for the whole page. **Fixed:** backend 0aef2d1.
+- [x] `adapters/feed.py:89`: a comma-separated `additional_image_link` is saved as one broken address. **Fixed:** backend 8ce2f19.
+- [x] `adapters/feed.py:108`: an unknown condition is saved as new. **Fixed:** backend 385f463.
+- [x] `adapters/deals.py:40`: relative links are not made absolute. **Fixed:** backend 4259992.
+- [x] `adapters/deals.py:54`: the query string is cut off, which breaks stores that name the product there. **Fixed:** backend 4259992.
+- [x] `scraping/types.py:112`: `fill_missing` treats the default condition "new" as missing, so when the backup scraper reads a page an old "used" replaces a fresh "new". **Fixed:** backend 385f463.
+- [x] `stores/ebay.py:201`: one result without a title or with an odd item id fails the whole page of 200 results. **Fixed:** backend f5bae05.
+- [x] `stores/ebay.py:217`: an item that ended or sold out returns nothing, so its listing stays in stock until it goes stale. **Fixed:** no change needed: an item's page is only read when it has no listing yet (`scraping/runner.py` `_read_details`); known listings are refreshed by the searches and hidden 5 hours after the last one that showed them.
+- [x] `vehicles/vin.py:50`: an unknown cylinder layout is written as inline, so a V6 can be shown as "L6". **Fixed:** backend 6d7f04f.
+- [x] `vehicles/vin.py:48`: a displacement that is not a number raises an uncaught error and gives a 500. **Fixed:** backend 6d7f04f.
+- [x] `seed/vpic.py:97`: the last model year is fixed at 2027, so newer years are never loaded by this default. **Fixed:** backend ec049ec.
+- [x] `catalog/cataloger.py`: part number, alias, item id, shipping text and address lengths are not checked against their columns, so an overlong value loses the product. **Fixed:** backend f513024.
+- [x] `catalog/attributes.py`: "3 in 1" is saved as a length of 76.2 mm (confirmed). **Fixed:** backend 25e4b4d.
+- [x] `catalog/attributes.py`: "location: Front" loses the position (confirmed). **Fixed:** backend 25e4b4d.
+- [x] `domain/values.py:55`: `Money.parse("1.299,00")` gives 1.30 (confirmed). **Fixed:** backend d0c96d3.
+- [x] `findparts-backend/migrations/versions/20261223_0018_saved_vehicle.py:24`: `vehicle_id` is a plain integer without a foreign key, so any number is accepted and deleted vehicles stay saved. **Fixed:** backend 727ef80.
+- [x] `api/routes/shoppers.py:146`, `api/routes/shoppers.py:457`: an unknown part or post id gives a 500 instead of a 404. **Fixed:** backend 727ef80.
+- [x] `api/routes/shoppers.py:334`: email frequencies and the address are not validated. **Fixed:** backend 1f539b3.
+- [x] `api/routes/shoppers.py:334`: leaving out `search_emails` turns it off. **Fixed:** backend 1f539b3.
+- [x] `api/routes/shoppers.py:313`: reading the email choices writes a row. **Fixed:** backend 1f539b3.
+- [x] `api/routes/shoppers.py:433`: a post has no length limit and may be empty. **Fixed:** backend dff2cf9.
+- [x] `api/routes/shoppers.py:235`: saved search criteria are accepted unchecked. **Fixed:** backend fcb4661.
+- [x] `api/routes/shoppers.py:146`: a target price can be negative and cannot be cleared. **Fixed:** backend eab2b65.
+- [x] `api/routes/usernames.py`: an admin's decision does not say which name it was for, so it can approve a newer name. **Fixed:** backend a7f38cb.
+- [x] `api/routes/admin.py:353`: one mail request has no limit on recipients. **Fixed:** backend 9e5987d.
+- [x] `api/routes/admin.py:534`: a post that was already decided can be decided again without any check. **Fixed:** backend b82da35.
+- [x] `api/routes/admin.py:630`: the "median" decision time is the average of the slower half. **Fixed:** backend d66ac79.
+- [x] `api/middleware.py:227`: the rate limit uses the full IPv6 address, so one client can change addresses within its network and avoid it. **Fixed:** backend 6e4847b.
+- [x] `api/middleware.py:252`: the service key is not compared in constant time. **Fixed:** backend 77bc5db.
+- [x] `auth/tokens.py:38`: a token without an expiry is accepted. **Fixed:** backend ae36a28.
+- [x] `auth/tokens.py:36`: signing keys are fetched with a blocking call inside the event loop. **Fixed:** no change needed: the only caller, require_admin, is a plain function, which FastAPI runs in a thread.
+- [x] `deals.py:251`, `ops/saved_searches.py:293`: mail is sent with a blocking call, which stops all other work of the worker meanwhile. **Fixed:** backend a77ed57.
+- [x] `deals.py:251`, `ops/saved_searches.py:293`: nothing stops two crawls that finish together from sending the same mail twice. **Fixed:** backend a77ed57.
+- [x] `deals.py:251`, `ops/saved_searches.py:293`: there is no `List-Unsubscribe` header, which large mail providers require. **Fixed:** backend da1f1bb.
+- [x] `deals.py:251`: the list of stopped addresses is compared with upper and lower case kept. **Fixed:** backend a77ed57.
+- [x] `deals.py:251`, `ops/saved_searches.py:293`: weekly subscribers get only one item a week and the rest waits. **Fixed:** backend a77ed57.
+- [x] `ops/saved_searches.py:132`: all matching listings are loaded into memory, and empty criteria load the whole catalog. **Fixed:** backend 1f27d11.
+- [x] `ops/store_searches.py:241`: if queueing the job fails, the search shows "searching" for 10 minutes. **Fixed:** backend be4e7f5.
+- [x] `config.py:114`: the production check does not cover the placeholder site address, sender, postal address, service keys, sign-in key address or proxy count. **Fixed:** backend 715663a.
+- [x] `db/models.py:1255`: one person can report the same post any number of times. **Fixed:** backend c30886b.
+- [x] `findparts-frontend/src/app/admin/sessions/[token]/end/route.ts:11`: a plain GET without sign-in ends the session, so a mail program or link scanner that opens the link signs the admin out. **Fixed:** frontend d11900c.
+- [x] `findparts-frontend/src/app/admin/sessions/[token]/end/route.ts:20`: the full session token is written to the audit log and is also part of the link in the sign-in log page, although it should be kept secret. **Fixed:** frontend d11900c.
+- [x] `findparts-frontend/src/app/account/page.tsx:86`: `await` inside the `Promise.all` list makes the six requests run one after another, so the page is slower than intended. **Fixed:** frontend 4e92b62.
+- [x] `findparts-frontend/src/app/account/page.tsx:86`: one failed request, for example the search refresh, makes the whole account page fail. **Fixed:** frontend 4e92b62.
+- [x] `findparts-frontend/src/app/account/page.tsx:109`: every page view, including a prefetch by the browser, starts a refresh that queues store searches. **Fixed:** frontend 4e92b62.
+- [x] `findparts-frontend/src/app/account/page.tsx:43`: the link of a saved search keeps only text, category and vehicle, so its other filters are lost. **Fixed:** frontend 7473d7e.
+- [x] `findparts-frontend/src/app/api/admin/usernames/[review]/decision/route.ts:22`: any status other than "refused" accepts the name, so a malformed request approves it. **Fixed:** frontend 9e21e82.
+- [x] `findparts-frontend/src/app/api/admin/reviews/[review]/route.ts:83`: an already decided or missing review (409 or 404) becomes a 500; the username decision route does the same. **Fixed:** frontend 9e21e82.
+- [x] `findparts-frontend/src/app/api/shopper/posts/[id]/route.ts:10`: the API's answer is not checked, so the page says "deleted" when deleting failed. **Fixed:** frontend 698f0f9.
+- [x] `findparts-frontend/src/app/api/shopper/posts/[id]/report/route.ts:11`: the API's answer is not checked, so the page says "reported" when the report was not saved. **Fixed:** frontend 698f0f9.
+- [x] `findparts-frontend/src/app/api/shopper/sessions/[token]/end/route.ts:12`: a GET without sign-in ends the session, so any page or scanner that opens the address signs the shopper out. **Fixed:** frontend d11900c.
+- [x] `findparts-frontend/src/app/api/shopper/sessions/route.ts:15`: session tokens are sent to browser scripts, which undoes part of the protection of the HTTP-only cookie. **Fixed:** frontend d11900c.
+- [x] `findparts-frontend/src/app/api/shopper/account/route.ts:8`: an account is deleted without asking for a fresh sign-in, so a stolen session is enough. **Fixed:** frontend 6160352.
+- [x] `findparts-frontend/src/features/home/Hero.tsx:66-88`: answers for make, model and year are applied in any order, so a slow older answer can fill the lists with models or years of another car. **Fixed:** frontend 9bef924.
+- [x] `findparts-frontend/src/features/home/Hero.tsx`: the home page's main picture also comes from the `readdy.ai` picture search, so the first screen depends on an outside service. **Fixed:** frontend 2398a01.
+- [x] `findparts-frontend/src/app/part/[id]/page.tsx:19-20`: the page title is built before the id is checked, so an address like `/part/abc` asks the API for part "NaN" and likely shows an error page instead of "not found". **Fixed:** frontend 25d7096.
+- [x] `findparts-frontend/src/app/part/[id]/page.tsx:413`: search engines are told a part is in stock when its stock is unknown or on backorder. **Fixed:** frontend 25d7096.
+- [x] `findparts-frontend/src/app/unsubscribe/page.tsx:40`: opening the page unsubscribes at once, so a mail scanner that follows links unsubscribes people who did not ask. **Fixed:** frontend 8d2ceac.
+- [x] `findparts-frontend/src/app/unsubscribe/page.tsx:39-46`: the page says the emails are off even when the token is missing or the API call failed. **Fixed:** frontend 8d2ceac.
+- [x] `findparts-frontend/src/features/account/AccountActions.tsx:17`: the answer is not checked, so a failed account deletion looks finished. **Fixed:** frontend 9a0b2e6.
+- [x] `findparts-frontend/src/features/account/EmailChoicesForm.tsx:36`: it says "Saved." even when saving failed. **Fixed:** frontend 9a0b2e6.
+- [x] `findparts-frontend/src/features/admin/FlyerComposer.tsx`: the test and send buttons do not check the answer, so a failed send still says "Sent". **Fixed:** frontend c42e5af.
+- [x] `findparts-frontend/src/features/admin/FlyerComposer.tsx`: one click sends the flyer to every subscriber without asking first. **Fixed:** frontend c42e5af.
+- [x] `findparts-frontend/src/features/admin/PostQueue.tsx`: the reason why the check could not decide is loaded but not shown, so the admin decides without it. **Fixed:** frontend 9a0b2e6.
+- [x] `findparts-frontend/src/features/maintenance/schedule.ts`: a car with 1 to 1,000 miles gets every service as "overdue", because the start of the first interval counts as a missed service (confirmed). **Fixed:** a service only counts as overdue once its first interval has passed.
+- [x] `findparts-frontend/src/features/maintenance/schedule.ts`: a service more than 1,000 miles late disappears from the due list and becomes "coming up", even though nobody marked it as done (confirmed). **Fixed:** the row now says when the missed service was due, until it is ticked; the next one is still what the list counts down to.
+- [x] `findparts-frontend/src/features/posts/PostBox.tsx`: a deal posted from a part's page does not say which part it is about, so words without a link may never be matched to that part. **Fixed:** frontend 51e52ef.
+- [x] `findparts-frontend/src/lib/auth/audit.ts`: only errors on `/sign-in/` paths are logged, so wrong authenticator codes and failed passkey checks never reach the audit log. **Fixed:** frontend 4b8a897.
+- [x] `findparts-frontend/src/lib/auth/shopper.ts`: sign-in links are limited per IP address but not per email address, so someone with many addresses can flood one inbox. **Fixed:** frontend 4b77c54.
+- [x] `findparts-frontend/src/lib/catalog/api.ts` (`listModels`, `listYears`, `resolveVehicle`): only the first 50 rows are read, so shoppers cannot pick the later models of a make with more than 50. **Fixed:** frontend a3e4b5a.
+- [x] `findparts-frontend/src/lib/catalog/api.ts` (`getPartListings`, `getPriceHistory`): only the first 50 rows are read, so a part with many stores shows a short offer list and a price chart of only the newest changes. **Fixed:** frontend a3e4b5a.
+- [x] `findparts-frontend/src/features/search/criteria.ts`: the price filter stops at $350, so a minimum or maximum above that is quietly cut back to $350. **Fixed:** frontend a436e8e.
+- [x] `findparts-frontend/src/features/search/ResultList.tsx`: a failed "Load more" is not caught, so the whole result page is replaced by the error page. **Fixed:** frontend a3d3650.
+- [x] `findparts-frontend/src/instrumentation.ts`: traces are sent to the bare `OTEL_EXPORTER_OTLP_ENDPOINT`, without the `/v1/traces` the backend adds, so a standard collector refuses them. **Fixed:** frontend 0e8d062.
+- [x] `findparts-frontend/src/lib/api/client.ts`: shopper account calls use the default fetch, so all shoppers share one rate-limit bucket. **Fixed:** frontend 490f998.
+- [x] `findparts-frontend/src/lib/api/client.ts`: the wait asked for by `Retry-After` has no upper limit, so a page can hang for as long as the API says. **Fixed:** frontend b3e1e3c.
+- [x] `findparts-frontend/src/lib/api/client.ts`: the 10-second limit also covers sending a flyer to everyone, so a long send looks failed and may be repeated. **Fixed:** frontend c42e5af.
+- [x] `findparts-frontend/src/app/api`: most POST routes answer malformed JSON with a 500 instead of a 400. **Fixed:** frontend 698f0f9.
+- [x] `findparts-frontend/src/app/api/admin`: the flyer and post routes redirect to the sign-in page instead of answering 401 when the admin session has ended. **Fixed:** frontend 698f0f9.
+- [x] `findparts-backend/scripts/verify_restore.py:27`: the restore check counts rows only in the `public` schema, so lost admin and shopper accounts (`auth_admin`, `auth_shopper`) would still be reported as "restore verified". **Fixed:** backend 130ef0d.
+- [x] `findparts-backend/docs/runbook.md`: gives the arguments of `scripts/restore.sh` in the wrong order (backup file first), while the script expects the database URL first, so the documented restore fails during an incident. **Fixed:** backend 6eb304e.
+- [x] `findparts-backend/fly.worker.toml`: does not set `FINDPARTS_DATABASE_STATEMENT_TIMEOUT_SECONDS`, although the README says the worker deploy sets it to 600, so long worker queries are cancelled after 15 seconds. **Fixed:** .
+- [x] `findparts-backend/fly.worker.toml`: gives the worker 512 MB of memory, which is probably too little for crawls and a full Firefox browser together, so the worker may be killed in the middle of a crawl. **Fixed:** .
+- [x] `findparts-backend/fly.api.toml`: the health check calls `/health`, not `/ready`, so machines get traffic while the database is unreachable or not migrated, although the launch checklist says `/ready` guards traffic. **Fixed:** 08cf92d.
+- [x] `findparts-frontend/scripts/stamp-nonce.mjs`: only stamps the security nonce at build time, so pages rebuilt while running (`/stores` and `/maintenance`, every minute) contain two scripts that the browser blocks, and their content stays hidden until the JavaScript bundle has loaded; confirmed in a browser on a build against the local API. **Fixed:** frontend 1161aa4: checked on a build with rebuilt pages, no script without a nonce.
+- [x] `findparts-frontend/src/proxy.ts`: the script nonce is one fixed value per build that anyone can read in the page source, so it gives little protection against an attacker who can inject HTML; the runbook claims it still blocks injected scripts. **Fixed:** frontend 149be38.
+- [x] `findparts-frontend/docs/runbook.md`: says the frontend has no database and leaves out `BETTER_AUTH_SECRET`, `FINDPARTS_AUTH_DATABASE_URL` and `npm run migrate:auth`, so a deploy that follows it has no working sign-in. **Fixed:** frontend 149be38.
+- [x] `findparts-frontend/playwright.config.ts:45`: the end-to-end tests connect the sign-in as the full database owner instead of `findparts_auth`, so missing permissions of the real sign-in user are never caught; they also use the developer's own database. **Fixed:** frontend 7d4712b.
+- [x] `setup.sh`: never creates `findparts-backend/.env`, but the seed commands it runs on the host need `FINDPARTS_DATABASE_URL`, so setup stops at the seeding step on a new machine. **Fixed:** .
+- [x] `jobs/tasks.py:173`: a crawl that crashes or fails is never retried, because `runner.run` turns the crash into a FAILED summary (`scraping/runner.py:364`) and `crawl_store` returns normally, so `CRAWL_RETRY` only repeats errors raised before the crawl starts, such as a disabled store, or in the mail and saved search steps after it. **Fixed:** backend 2c1db9c.
+- [x] `ops/mail_health.py:47-63`: the bounce and complaint rates divide by deal emails only, while notices arrive for every mail sent (saved search emails, flyers, sign-in links), so the rates come out too high and can pause mail for no reason. **Fixed:** backend 99faa29.
+- [x] `findparts-backend/tests/live/test_posts_live.py:36`: the live check of the post moderation sends its own prompt and an empty schema, not `POST_CHECK_SYSTEM` and `POST_CHECK_SCHEMA` from `posts.py`, so the prompt used in production is never tested against the real model. **Fixed:** backend feaa34e.
+- [x] `stores/carid.py`: the part number saved for CARiD is the store's own SKU ("sp257533" for PowerStop Z23 pads), not the maker's number, so its offers cannot be matched with the same part at other stores. (Needs your decision: the recorded pages of CARiD, and of PartsGeek which has the same fault, never state the maker's number. Dropping the store code would send every product of both stores to the review queue and off the site.) **Fixed:** backend 2aa6f9a.
+- [x] `stores/detroitaxle.py:21`: a finished scraper exists for Detroit Axle although `docs/scrapers.md:222` says its terms ban automated access and `TODO.md` says crawling is not an option, and its test pages were recorded from the store with no permission noted. **Fixed:** backend 5e78ba0.
+- [x] `stores/partsgeek.py`, `stores/carid.py`: both scrapers were built before the access step was done; `docs/scrapers.md` has no request or answer for either store and says PartsGeek's terms could not be read. **Fixed:** backend 434cff9.
+- [x] `findparts-frontend/src/app/api/admin/posts/[id]/decide/route.ts`, `findparts-frontend/src/app/api/admin/flyers`: deciding a post and creating, testing or sending a flyer are not written to the admin action log, although `TODO.md` ticks "Log every admin action"; a post keeps only its last decider, not the value before. **Fixed:** frontend 698f0f9.
+- [x] `ops/freshness.py:76-87`: saved page copies (`RawSnapshot`) are deleted only for stores that set `delete_after_hours`, so for every other store that table grows without end. **Fixed:** backend 535de80.
+- [x] `posts.py:101`: the robots.txt answer for one address is reused for every other path of that site, so a redirect can open a page the store closed, or skip one it opened. **Fixed:** backend f4f011a.
+- [x] `findparts-frontend/e2e/visual.spec.ts`: the signed-in admin snapshots wait for any heading, so the stored pictures show "Loading..." or the error page and the real pages are never compared. **Fixed:** frontend 7d4712b.
+
+## Low: performance and small errors
+
+- [x] `db/repositories/catalog.py:452`: the top offers and the highest price ignore the store and stock filters. **Fixed:** .
+- [x] `db/repositories/catalog.py:504`: the deals list compares used prices with new ones. **Fixed:** .
+- [x] `db/repositories/catalog.py:475`: the fitment summary shows separate years as one unbroken range and includes guessed fitment. **Fixed:** .
+- [x] `db/repositories/catalog.py`: prices are compared without looking at the currency, and the summary always says USD. **Fixed:** .
+- [x] `db/pagination.py:71`: a changed cursor with a value of the wrong type gives a 500. **Fixed:** backend 8c03a39.
+- [x] `domain/values.py`: brand names without Latin letters all get the same empty key. **Fixed:** .
+- [x] `api/routes/parts.py:184`: a cacheable GET writes the vehicle demand count, so cached requests are not counted. **Fixed:** .
+- [x] `api/routes/parts.py:298`: building the affiliate link drops repeated and blank query parameters. **Fixed:** .
+- [x] `api/app.py:63`, `jobs/context.py:74`: the database engine is not closed when shutdown follows an error. **Fixed:** .
+- [x] `api/app.py`: 500 answers have no CORS headers or request id. **Fixed:** .
+- [x] `cli.py:391`: `reprocess --since-days 0` reprocesses everything. **Fixed:** .
+- [x] `scraping/adapter.py:65`: links are compared by the last two host labels, so a `.co.uk` store would accept every `.co.uk` link. **Fixed:** .
+- [x] `stores/ebay.py:136`: only the first 200 results of each search are read. **Fixed:** documented as a deliberate limit: a second page would cost a third of the vehicles under eBay's daily limit.
+- [x] `findparts-backend/migrations/versions/20261223_0026_posts.py:22`: `post.shopper_id`, `post.part_id` and `post_report.post_id` have no index although posts are looked up by them. **Fixed:** backend c30886b.
+- [x] `findparts-frontend/src/app/api/shopper/posts/route.ts:23`: malformed JSON or text that is not a string gives a 500. **Fixed:** frontend 698f0f9.
+- [x] `findparts-frontend/src/app/part/[id]/page.tsx:211`: the date a post was written is labelled "checked". **Fixed:** frontend 25d7096.
+- [x] `findparts-frontend/src/lib/env.ts:10`: the comment says never to read `process.env`, but other files do. **Fixed:** frontend 9f104a2.
+- [x] `findparts-frontend/src/app/admin/post-analytics/page.tsx:38`: the same `await` inside `Promise.all` makes both requests run one after another. **Fixed:** frontend 0fc711d.
+- [x] `findparts-frontend/src/app/about/page.tsx:46`: the page says there is no account, but accounts now exist. **Fixed:** frontend bef0fd1.
+- [x] `findparts-frontend/src/app/account/page.tsx:69`: `main` has no `id="main"`, unlike the other pages, so a skip link has no target here. **Fixed:** frontend 4e92b62.
+- [x] `findparts-frontend/src/app/admin/runs/[run]/page.tsx:44`: a run id that is not a number shows an error page instead of "not found". **Fixed:** frontend 25d7096.
+- [x] `findparts-frontend/src/app/api/shopper/account/route.ts:11-17`: the API data and the sign-in are deleted in two steps, so a failure in the second leaves an empty account behind. **Fixed:** frontend 6160352.
+- [x] `findparts-frontend/src/app/api/shopper/email-choices/route.ts:33`: a request that names only one choice turns the others off. **Fixed:** frontend 698f0f9.
+- [x] `findparts-frontend/src/app/api/vitals/route.ts:15`: the whole body is read before its length is checked, and anyone can fill the logs through this open route. **Fixed:** frontend 2153339.
+- [x] `findparts-frontend/src/app/contact/page.tsx`: the contact address is still the placeholder `hello@findparts.example`. (The owner decided on 2026-12-27 to choose the address later.) **Dropped, not fixed:** by the owner on 2026-12-27; still listed in TODO.md as a task before launch.
+- [x] `findparts-frontend/src/app/maintenance/page.tsx:17`: the main picture is loaded from an AI picture search address at `readdy.ai`, so the page depends on an outside service we do not control. **Fixed:** frontend df16741.
+- [x] `findparts-frontend/src/features/home/Hero.tsx`: pressing Enter in the VIN box submits the part search instead of looking up the VIN. **Fixed:** frontend 9bef924.
+- [x] `findparts-frontend/src/features/account/ForgetButton.tsx:13`: a failed request is not reported, and the button stays on "Forgetting…". **Fixed:** frontend 9a0b2e6.
+- [x] `findparts-frontend/src/features/account/TargetPriceForm.tsx`: a failed save of the target price is not reported. **Fixed:** frontend 9a0b2e6.
+- [x] `findparts-frontend/src/features/account/SavePartButton.tsx`, `findparts-frontend/src/features/account/SaveSearchButton.tsx`: any failure is shown as "Sign in to save", also to a signed-in shopper, and the text is not a link to the sign-in page. **Fixed:** frontend 9a0b2e6.
+- [x] `findparts-frontend/src/features/admin/FlyerComposer.tsx`: words edited after "Keep and preview" are not sent, and nothing warns about it. **Fixed:** frontend c42e5af.
+- [x] `findparts-frontend/src/features/admin/FlyerComposer.tsx`: kept flyers cannot be reopened after leaving the page, so an unsent draft is lost for use. **Fixed:** frontend c42e5af.
+- [x] `findparts-frontend/src/features/admin/FlyerComposer.tsx`: the preview shows a placeholder postal address, "1 Example Street". **Fixed:** frontend c42e5af.
+- [x] `findparts-frontend/src/features/admin/PostQueue.tsx`: a failed decision is not reported. **Fixed:** frontend 9a0b2e6.
+- [x] `findparts-frontend/src/features/auth/ShopperSignInForm.tsx`: after signing in the shopper always lands on the home page, not on the part or search they came from. **Fixed:** frontend 891238e.
+- [x] `findparts-frontend/src/features/auth/SignInForm.tsx`, `findparts-frontend/src/features/auth/TwoFactorForm.tsx`: an admin lands on the shop's home page after signing in, although the admin pages now exist. **Fixed:** frontend 891238e.
+- [x] `findparts-frontend/src/features/maintenance/MaintenancePlanner.tsx`: the mileage and the checked-off services are not kept, so a reload clears the checklist. **Fixed:** kept in the browser's storage.
+- [x] `findparts-frontend/src/features/search/FilterPanel.tsx`: the price filter always shows dollars, also for stores that sell in another currency. **Fixed:** every price is compared in US dollars only, so the sign is right.
+- [x] `findparts-frontend/src/features/posts/PostActions.tsx`: deleting a post asks no question first, and neither a failed delete nor a failed report is shown. **Fixed:** frontend 9a0b2e6.
+- [x] `findparts-frontend/src/features/posts/PostActions.tsx`: these forms are used for the shopper's own posts, so "Report this post" lets people report themselves. **Fixed:** frontend 9a0b2e6.
+- [x] `findparts-frontend/src/lib/auth/audit.ts`: every sign-in error is logged as "invalid_credentials", also a rate limit or a server error. **Fixed:** frontend 4b8a897.
+- [x] `findparts-frontend/src/lib/auth/audit.ts`: a session ended by the 12-hour limit or by another admin is logged as a normal sign-out. **Fixed:** frontend 4b8a897.
+- [x] `findparts-frontend/src/lib/auth/env.ts`: production accepts any `BETTER_AUTH_SECRET`, also a very short one or the published development one. **Fixed:** frontend bf1ff14.
+- [x] `findparts-frontend/src/lib/auth`: five modules each open their own database pool to the same database, so one server can hold about 50 connections. **Fixed:** frontend 279ac37.
+- [x] `findparts-frontend/src/features/search/actions.ts`: the `loadMore` server action trusts the criteria the browser sends without checking them. **Fixed:** frontend 73d6247.
+- [x] `findparts-frontend/src/features/search/SearchControls.tsx`: the search box and the filters keep separate pending state, so searching while a filter is still loading can drop that filter. **Fixed:** frontend a5f59ea.
+- [x] `findparts-frontend/src/features/search/SearchControls.tsx`: the mobile filter drawer is marked as a modal but does not keep keyboard focus inside it. **Fixed:** frontend a5f59ea.
+- [x] `findparts-frontend/src/features/search/criteria.ts`: the vehicle name shown comes from the URL, not from the vehicle id, so an edited or old link can name the wrong car beside the fit answers. **Fixed:** frontend 21ceee2.
+- [x] `findparts-frontend/src/features/search/StoreSearches.tsx`: after a failure or the two-minute limit it says "No more offers found", although the stores may still be searching. **Fixed:** frontend ee68916.
+- [x] `findparts-frontend/src/instrumentation.ts`: the comment says the backend reads the same variable, but the backend reads `FINDPARTS_OTEL_EXPORTER_OTLP_ENDPOINT`. **Fixed:** frontend 0e8d062.
+- [x] `findparts-frontend/src/lib/posts.ts`: usernames are looked up with one query per poster. **Fixed:** frontend 949b760.
+- [x] `findparts-frontend/src/app/maintenance/page.tsx`: the "6k-90k" mileage range is written by hand and does not follow the data. **Fixed:** frontend 879e6d9.
+- [x] `findparts-backend/fly.api.toml`: lets every API machine stop when idle (`min_machines_running = 0`), so the first shopper after a quiet period waits for a cold start; the launch checklist asks for at least two machines. **Fixed:** 08cf92d.
+- [x] `findparts-frontend/src/proxy.ts`: writes every request path to the log, which includes full session tokens in the "end this session" addresses. **Fixed:** frontend d11900c.
+- [x] `findparts-frontend/src/proxy.ts`: accepts any `x-request-id` a visitor sends and writes it to the log, without the length and character check the backend has. **Fixed:** frontend e5338e4.
+- [x] `findparts-frontend/src/proxy.ts`: skips every path that ends in `.txt`, `.xml` or an image extension, so those responses get no security headers. **Fixed:** frontend e5338e4.
+- [x] `findparts-frontend/src/lib/format.ts`: an invalid date is shown as "NaN days ago". **Fixed:** frontend 692128c.
+- [x] `findparts-frontend/src/lib/catalog/mock/parts.ts`: the demo images come from an outside image generator (`readdy.ai`), so demo mode and its screenshots depend on that service; `docs/performance.md` also blames these images for missing the page speed target. **Fixed:** frontend 73e9dc8.
+- [x] `findparts-frontend/next.config.ts:36`: `dangerouslyAllowLocalIP` is on in every build, including production, although only a local stack needs it, which turns off Next.js's protection against fetching images from private addresses. **Fixed:** frontend 4b9069a.
+- [x] `findparts-backend/docker-compose.yml`: opens Postgres (password `findparts`), the mail catcher and the API on all network interfaces, so anyone on the same network can reach them; bind them to `127.0.0.1`. **Fixed:** .
+- [x] `findparts-backend/README.md`: the quick start never starts the mail catcher, which is only in the `app` profile, so sign-in emails fail when following it. **Fixed:** .
+- [x] `findparts-backend/README.md`: the settings table leaves out the mail, moderation, site address, service key and admin sign-in settings. **Fixed:** .
+- [x] `findparts-backend/docs/runbook.md`: still says the Fly app config is not in the repository, although `fly.api.toml` and `fly.worker.toml` are. **Fixed:** 08cf92d.
+- [x] `findparts-backend/docs/scrapers.md`: the Walmart row landed in the "Deals pages" table instead of "Marketplaces". **Fixed:** .
+- [x] `findparts-backend/scripts/generate_load_data.py:122`: the check for missing vehicles can never fail, because `SELECT count(*)` always returns a row, so an unseeded database gets no clear message. **Fixed:** .
+- [x] `setup.sh`: only checks for Node 24, while the frontend needs 24.15 or later. **Fixed:** .
+- [x] `findparts-backend/tests/integration/api/test_hardening_api.py:1034`: tests the visitor address only inside the app, never behind uvicorn with the production proxy flags, which is why the rate limit bypass in `docker/api.Dockerfile` goes unnoticed. **Fixed:** backend c0bb780.
+- [x] `findparts-backend/tests/e2e/conftest.py:138`: waits for the test server with no time limit, so the whole test run hangs if the API fails to start. **Fixed:** backend a02919e.
+- [x] `findparts-backend/tests/e2e/test_store_buy_link.py:313`: the vehicle check is skipped silently when no part has fitment, so a store that stops giving fitment still passes the test. **Fixed:** backend a02919e.
+- [x] `findparts-backend/tests/integration/api/test_shoppers.py:819`: the account deletion test only checks saved parts and searches, so the deal emails, deal states, flyer sends and post reports that stay behind are not noticed. **Fixed:** backend efdecd4.
+- [x] `api/routes/shoppers.py:87`: a saved vehicle is stored without checking that the vehicle exists, so an account can hold vehicles that lead nowhere. **Fixed:** backend 727ef80.
+- [x] `ops/runs.py:116-125`: `prune_failure_details` rewrites every old failure row on every run, also the ones already emptied, so the work grows for ever and the returned count says rows were pruned when nothing changed (`test_runs.py` expects this). **Fixed:** backend bc22ca2.
+- [x] `posts.py:167-168`: the refusal text says "the post waits for tomorrow", but the post is refused for good. **Fixed:** backend c4c89f0.
+- [x] `findparts-backend/tests/integration/test_posts.py:72-82`: the daily limit test expects both of a shopper's two posts to be refused with a limit of 1, so it locks in the counting mistake in `posts.py:159-167`. **Fixed:** backend c4c89f0.
+- [x] `findparts-backend/tests/integration/test_deals.py`: the file lacks the `integration` mark every other database test has, so a run that leaves integration tests out still tries to start Postgres. **Fixed:** backend 1f27d11.
+- [x] `findparts-backend/tests/live/test_posts_live.py:29`: only the unrelated and unsuitable posts are tried live, so nothing checks that the real model catches the scam posts or the posts that give the model orders. **Fixed:** .
+- [x] `jobs/worker.py`, `ops/`: nothing deletes finished Procrastinate jobs, so the `procrastinate_jobs` and `procrastinate_events` tables grow with every crawl, search and mail job. **Fixed:** backend 9f23d0e.
+- [x] `findparts-backend/tests/unit/scraping/test_shipping.py:21`: the test expects "Free shipping over $35" to cost 0, so it locks in the mistake in `scraping/shipping.py:79`; `test_partner_api.py` does the same. **Fixed:** backend 26428a6.
+- [x] `findparts-frontend/e2e/admin-reviews.spec.ts:29-32`: the test uses the fixed listing id 226, so it fails on any database where that listing does not exist, and it deletes real review rows of that listing. **Fixed:** checked: the test now takes the lowest existing listing and deletes only the row it made.
+- [x] `findparts-frontend/e2e/admin-guards.spec.ts:6`: the guard test leaves out `/admin/flyers`, `/admin/post-analytics` and `/admin/post-queue`, so nothing there notices if one of them loses its sign-in check. **Fixed:** frontend 7d4712b.
+- [x] `findparts-frontend/e2e/api-backed.spec.ts:107`: the run detail test returns early and passes when there are no runs, so it can stay green without checking anything. **Fixed:** frontend 7d4712b.
+- [x] `findparts-frontend/e2e/post-flow.spec.ts:70`: the test empties the whole `post` table of the shared development database, so posts a developer made by hand are lost. **Fixed:** checked: the test now deletes only its own posts.
+- [x] `findparts-backend/tests/unit/test_moderation.py:37`: the test only checks that `output_format` is sent to a fake server and never looks at the beta header, so it cannot notice that the real API refuses the request. **Fixed:** backend feaa34e.
+- [x] `findparts-frontend/src/lib/auth/shopper.test.ts:7`: the tests build their own Better Auth setup instead of using the one in `shopper.ts`, so they test the library and would still pass if the site's own username rules broke; `sign-in-mail.test.ts:33` does the same for the emailed sign-in link. **Fixed:** frontend 4b77c54.
+- [x] `findparts-frontend/src/lib/catalog/catalog.test.ts:44`: the test reads recorded answers from the `findparts-backend` folder next door, so the frontend tests fail when that repo is checked out alone. **Fixed:** frontend 2f351fc.
+- [x] `findparts-frontend/src/app/privacy/page.tsx:78`: it says error reports never leave "our own servers", but the backend sends them to Sentry, an outside company, as soon as `FINDPARTS_SENTRY_DSN` is set (`observability.py:78`). **Fixed:** frontend fc99b04.
+- [x] `findparts-backend/tests/integration/api/test_admin_api.py:259-273`: the flyer test calls the admin routes without an admin key and expects success, so it locks in the missing check. **Fixed:** backend f4f6fe2, frontend fd11f3d.
+- [x] `findparts-backend/scripts/restore.sh`: when the counts file is missing it only prints a warning and ends as a success, so an unverified restore looks like a good one. **Fixed:** backend 130ef0d.
+- [x] `setup.sh:62-67`: never runs `findparts seed engines`, so a new machine has no engine data unless someone runs it by hand. **Fixed:** .
+- [x] `findparts-backend/docs/adr`: ADRs 0001, 0002, 0003, 0006, 0010, 0011 and 0012 still say "Proposed - awaiting sign-off" although the code is already built on most of them. **Fixed:** backend 22225f4.
+- [x] `TODO.md` Phase 22: says "No store here has been started", while PartsGeek, CARiD and Detroit Axle are ticked as built further down. **Fixed:** .
