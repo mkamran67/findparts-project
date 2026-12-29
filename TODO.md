@@ -1,26 +1,27 @@
 # FindParts - TODO
 
 FindParts lets drivers pick their vehicle, search for a part, and compare price, shipping and stock across stores, then sends them to the store to buy.
-It has two repos.
+It has three repos.
 1. `findparts-backend`: serves car part data (every part, which vehicles it fits, and where to buy it), and scrapes stores for products and catalogs each one against the vehicles it belongs to.
 2. `findparts-frontend`: a Next.js 16 App Router app converted from a Vite mock (removed after sign-off; it is in the repo's git history).
+3. `findparts-scraper`: a stateless HTTP service that reads store sites, feeds and APIs and hands the backend what it finds; it stores nothing (Phase 26).
 
 Every task is built test-first (red, green, refactor).
 Bugs are first reproduced end to end, in a browser, the way a shopper would hit them.
 Tick items off as they land.
-Phases are in the order the work happens, across both repos, from nothing to a complete product.
+Phases are in the order the work happens, across the repos, from nothing to a complete product.
 1. Part 1 (Phases 1 to 13) is built.
-2. Part 2 (Phases 14 to 19, and Phase 25) can be built now, without waiting for anyone.
+2. Part 2 (Phases 14 to 19, and Phases 25 to 26) can be built now, without waiting for anyone.
 3. Part 3 (Phases 20 to 24) needs a person, an account or a store's approval, and ends in production.
 
 Production gets every feature in this file; nothing is left for "after launch".
 
 Markers:
-- `[backend]`, `[frontend]` or `[both]` says which repo the item lives in; file paths in an item are relative to that repo, and links are relative to this file.
+- `[backend]`, `[frontend]`, `[scraper]` or `[both]` says which repo the item lives in; file paths in an item are relative to that repo, and links are relative to this file.
 - `(human)` means a person needs to decide or do it.
 - `(blocked: backend)` means the item waits on the `[backend]` item above it in the same phase.
 
-CI/CD is intentionally not set up in either repo; add it only when explicitly requested.
+CI/CD is intentionally not set up in any repo; add it only when explicitly requested.
 
 # Part 1 - Built
 
@@ -981,6 +982,19 @@ The design is [ADR 0014](findparts-backend/docs/adr/0014-saved-search-alerts.md)
   Done: `e2e/search-alerts.spec.ts`, two tests: the email end to end, and the news badge with its refresh button.
 - [x] [backend] Docs: the flow in the runbook, and `shortcut:` comments wherever the code defers.
   Done: the runbook's "Saved search alerts" section and the shortcut comments in the tasks and the button.
+
+## Phase 26 - The scraper repo: a stateless service that reads stores
+
+The scraping library moves out of the backend into a third repo, `findparts-scraper`, a stateless HTTP service with no database: the backend asks it to scrape a store, it crawls the store and hands back products, deals and raw pages, and keeps nothing; the backend stores and serves the results.
+It is numbered after Part 3's phases because it was planned after them, but it is Part 2 work: it needs nothing from a person.
+Each repo tests as if the other does not exist: the scraper against its own copies of the domain vocabulary and the category tree, the backend against its own copies of the store files until the rewiring lands.
+
+- [x] [scraper] Repo skeleton and the moved library: the fetcher, the browser fetching, per-store rate limiting, the `StoreAdapter` contract and store profiles, the four store files and the demo stores, the shared readers (schema.org, feeds, JSON APIs, deals), the backup scraper, shipping and the wire types, with the recorded fixtures and the contract tests.
+  Done: `findparts-scraper` at `github.com/mkamran67/findparts-scraper`, 241 tests green, ruff and mypy strict clean; the backend keeps its copy of the library until the rewiring, then drops it.
+- [ ] [scraper] The crawl loop and the server: the crawl loop (discovery, fetch, follow links, parse, detail pages) with no database writes; a FastAPI service with `POST /scrapes` (start a crawl, get an id), `GET /scrapes/{id}` (status), `GET /scrapes/{id}/result` (serve the payload and drop it from memory), `POST /parse` (re-parse a stored page), `GET /stores` (store definitions and profiles for seeding and affiliate parameters) and `GET /health`.
+  Results live in memory and are cleaned after the backend pulls them; nothing is persisted.
+- [ ] [backend] Rewire the backend onto the service: an env var for the scraper URL (`FINDPARTS_SCRAPER_URL`); `CrawlRunner` becomes a client that gathers context from the database, calls the scraper and stores what comes back; store definitions, profiles and affiliate parameters come from `GET /stores`; `RawSnapshot` storage, cataloging, `CrawlRun` and the scheduling stay.
+- [ ] [both] Deployment: the scraper gets its own image, with the headless browser in it (which the worker image then loses), and joins the compose file and `setup.sh`; the backend's worker keeps its jobs but no longer fetches.
 
 # Part 3 - Needs a person, an account or a store's approval
 

@@ -1,5 +1,6 @@
-# The two repos live in their own git repositories; this one tracks the
+# The repos live in their own git repositories; this one tracks the
 # project-level files that sit above them.
 findparts-backend/
 findparts-frontend/
+findparts-scraper/
 .DS_Store
