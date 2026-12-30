@@ -101,6 +101,7 @@ Backend paths are relative to `findparts-backend/src/findparts/`, unless they st
 
 ## Medium: robustness, limits and correctness
 
+- [ ] `seed/demo_stores/__init__.py:18`: the demo stores keep the address of the local fixture server that replayed their recorded pages while they were seeded (`http://127.0.0.1:<port>`), and that server stops when the seed run ends. Nothing listens there afterwards, so scheduled re-crawls of the demo stores fail from the worker (robots.txt cannot be read, and RFC 9309 disallows the store until the next crawl), and the demo buy links point at a dead address too. Re-running the seed fixes both, until the server stops again.
 - [x] `posts.py:121`, `api/routes/parts.py:329`, `scraping/fetcher.py:181`: whole bodies are downloaded before any size limit applies, so a very large file can use up the memory. **Fixed:** backend 68d8470.
 - [x] `posts.py:139`: the crawler names itself with the placeholder address `findparts.example`. **Fixed:** backend f4f011a.
 - [x] `scraping/browser.py:91`: browser crawls use Camoucat, which disguises the browser, while robots.txt is checked as FindPartsBot; the store cannot tell who is crawling. **Fixed:** backend 7631f67.
