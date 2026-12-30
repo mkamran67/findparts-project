@@ -76,6 +76,7 @@ uv run findparts seed demo
 
 log "done"
 echo "  api      http://localhost:8000  (readiness: /ready)"
+echo "  scraper  http://localhost:8010/health"
 echo "  mailpit  http://localhost:8025  (SMTP on 1025)"
 echo "  postgres localhost:5432 (findparts/findparts)"
 echo "  frontend cd findparts-frontend && npm run dev"

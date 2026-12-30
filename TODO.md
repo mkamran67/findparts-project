@@ -997,7 +997,9 @@ Each repo tests as if the other does not exist: the scraper against its own copi
   Done: `FINDPARTS_SCRAPER_URL` in the settings and `.env.example`; the runner sends one crawl request per crawl and stores what the service read, and the tests crawl through an in-process copy of the service so they keep their fetchers.
   `StoreRegistry` reads the store definitions from `GET /stores`, with the backend's own copy of the store files underneath it, so a worker or an API that starts before the service still works; the canary reads its pages through the service as a crawl does, and reprocessing re-parses through `POST /parse`.
   1456 tests green, ruff and mypy strict clean.
-- [ ] [both] Deployment: the scraper gets its own image, with the headless browser in it (which the worker image then loses), and joins the compose file and `setup.sh`; the backend's worker keeps its jobs but no longer fetches.
+- [x] [both] Deployment: the scraper gets its own image, with the headless browser in it (which the worker image then loses), and joins the compose file and `setup.sh`; the backend's worker keeps its jobs but no longer fetches.
+  Done: `docker/scraper.Dockerfile` in the scraper repo carries Camoucat and the browser's system libraries; the worker image loses both. Compose builds the scraper from the sibling repo and publishes it on host port 8010, because the API owns 8000; `setup.sh` clones the scraper repo when missing and starts it beside the rest. On the host, `FINDPARTS_SCRAPER_URL` now points at 8010.
+  Proven on the running stack: a real carid price crawl went worker -> scraper -> browser -> carid.com and cataloged two products, and the canary read a store page through the service. The worker now registers the demo store files too, so a seeded demo store is no longer "no store file".
 
 # Part 3 - Needs a person, an account or a store's approval
 
