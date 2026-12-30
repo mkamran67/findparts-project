@@ -1001,6 +1001,7 @@ Each repo tests as if the other does not exist: the scraper against its own copi
   Done: `docker/scraper.Dockerfile` in the scraper repo carries Camoucat and the browser's system libraries; the worker image loses both. Compose builds the scraper from the sibling repo and publishes it on host port 8010, because the API owns 8000; `setup.sh` clones the scraper repo when missing and starts it beside the rest. On the host, `FINDPARTS_SCRAPER_URL` now points at 8010.
   Proven on the running stack: a real carid price crawl went worker -> scraper -> browser -> carid.com and cataloged two products, and the canary read a store page through the service. The worker now registers the demo store files too, so a seeded demo store is no longer "no store file".
   `deploy.sh` in the scraper repo deploys it on a Linux machine: checks docker, git and curl, pulls the latest code, builds the image and replaces the running container.
+  Scraper production home decided: a Fly app - `fly.scraper.toml` in the scraper repo, stateless, one warm machine, private-network URL for the worker and API. `deploy.sh` and compose remain the dev-on-a-box paths. The backend runbook records the scraper deploy, the `FINDPARTS_SCRAPER_URL` secret on the api and worker apps, and the `/health` + `/stores` smoke. GitHub auto-deploy documented but not wired - manual deploys per ADR 0006. Live verification pending: the fly CLI is not on this machine.
 
 # Part 3 - Needs a person, an account or a store's approval
 
