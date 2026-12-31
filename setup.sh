@@ -48,8 +48,8 @@ uv sync --frozen --extra browser  # the browser fetcher crawls CARiD and PartsGe
 # The seed commands below run on the host and read it. Never overwrite one that exists.
 [ -f .env ] || cp .env.example .env
 
-log "starting the backend: database, mail, migrations, api and worker"
-$DOCKER compose --profile app up -d --build db mail migrate api worker
+log "starting the backend: database, mail, migrations, api, sign-in and worker"
+$DOCKER compose --profile app up -d --build db mail migrate api signin worker
 
 log "waiting for the database to accept connections"
 for _ in $(seq 1 60); do
@@ -72,11 +72,11 @@ fi
 if [ "$($DOCKER compose exec -T db psql -U findparts -d findparts -tAc 'SELECT count(engine) FROM vehicle')" = "0" ]; then
     uv run findparts seed engines
 fi
-# The demo pages are served on this machine, so only the scraper beside them can read them.
-FINDPARTS_SCRAPER_URL=http://localhost:8010 uv run findparts seed demo
+./scripts/seed_demo.sh
 
 log "done"
 echo "  api      http://localhost:8000  (readiness: /ready)"
+echo "  sign-in  http://localhost:8030/health"
 echo "  scraper  http://localhost:8010/health"
 echo "  mailpit  http://localhost:8025  (SMTP on 1025)"
 echo "  postgres localhost:5432 (findparts/findparts)"

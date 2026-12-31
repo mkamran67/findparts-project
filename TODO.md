@@ -693,7 +693,7 @@ This belongs before the first real store, so its trial crawl is already measured
 
 One library, [Better Auth](https://www.better-auth.com/docs), used as two separate sign-ins: one for admins and one for shoppers.
 They are separate because the library does not ask for a second factor on emailed links, so a shared sign-in would let an admin's inbox alone open the admin pages.
-Next.js handles sign-in; FastAPI checks a short-lived signed token on each call and stays the only owner of car part data.
+The backend's sign-in service, a small Node service beside the API, handles sign-in and the site passes calls to it ([ADR 0016](findparts-backend/docs/adr/0016-sign-in-beside-the-api.md), 2026-12-31); FastAPI checks a short-lived signed token on each call and stays the only owner of car part data.
 
 - [x] [both] Record the design in an ADR: the library, the two sign-ins, and that the site now needs its own database access.
 - [x] [both] Give each sign-in its own Postgres schema, with a database user that cannot touch the catalog, and run its migrations on deploy next to Alembic's.
@@ -705,12 +705,13 @@ Next.js handles sign-in; FastAPI checks a short-lived signed token on each call 
 - [x] [frontend] Limit sign-in attempts, with the counts kept in Postgres so they hold across servers.
 
 ### Admin sign-in
-- [x] [frontend] Sign in with a passkey, or a password plus an authenticator app and backup codes.
-  Done in e2e with a real TOTP generator, a backup code, and Playwright's virtual WebAuthn authenticator driving the raw passkey ceremonies.
+- [x] [both] Sign in with a password plus an authenticator app or a backup code.
+  Done in e2e with a real TOTP generator and a backup code. Passkeys were removed on 2026-12-31 (owner's decision, ADR 0016).
 - [x] [frontend] No sign-up: `create-admin` on the command line makes an admin, and the last admin cannot be removed.
-  Done in e2e by seeding through the createUser endpoint and asserting a self-removal is refused; `npm run create-admin` is the command-line way in.
+  Done in e2e by making admins with the sign-in service's `create-admin` command and asserting a self-removal is refused.
 - [x] [frontend] Sessions end after 12 hours, or 30 minutes unused.
   The idle window is better-auth's `expiresIn` refreshed on every request; a before-hook ends sessions past 12 hours, which better-auth does not model. Unit tests with a fake clock cover both.
+  Fixed on 2026-12-31: the browser's cookie ended 30 minutes after signing in even for an admin at work; it now lasts the 12 hours and the service alone counts the unused time.
 - [x] [both] Log every sign-in, failed attempt, sign-out and change to an admin account, with time, IP address, browser and result; records can be added but not changed or deleted by the site.
   An Alembic migration adds an append-only `auth_admin.audit_log` table granting `findparts_auth` INSERT and SELECT only, and Better Auth database hooks plus a failed-sign-in hook write each event with its IP address, browser and result; four unit tests cover the events.
 - [x] [both] Email every admin when someone signs in from an address that admin has not used before, or when the address changes during a session, with a link that ends that session.
@@ -1026,10 +1027,10 @@ Store applications can be sent at any time, and the sooner the better, because a
   Accepted on 2026-12-27 in [ADR 0011](findparts-backend/docs/adr/0011-fitment-and-vehicle-specs.md).
 
 ### Hosting and vendors
-- [ ] [both] (human) Choose hosting for the API, worker, Postgres and the frontend, keeping the frontend close to the API, in the same region, so server-rendered pages stay fast.
+- [x] [both] (human) Choose hosting for the API, worker, Postgres and the frontend, keeping the frontend close to the API, in the same region, so server-rendered pages stay fast.
   Backend: accepted on 2026-12-27 in [ADR 0006](findparts-backend/docs/adr/0006-hosting.md) (Fly.io with managed Postgres), superseded on 2026-12-31 by [ADR 0015](findparts-backend/docs/adr/0015-hosting-on-one-machine.md): one InterServer Ubuntu machine.
-  Frontend recommendation: Vercel, which supports Cache Components and Partial Prerendering with no extra work.
-  Frontend alternative: next to the API on the same machine (ADR 0015) with `output: 'standalone'`, accepting that a shared cache handler is needed once there is more than one instance.
+  Frontend: Vercel, chosen on 2026-12-31, which supports Cache Components and Partial Prerendering with no extra work.
+  The sign-in runs beside the API ([ADR 0016](findparts-backend/docs/adr/0016-sign-in-beside-the-api.md)), so Vercel never connects to the database.
 - [x] [both] (human) Choose an email provider.
   Picked: Amazon SES, sending from the owner's domain findparts.org, which is connected close to production (Phase 23).
 - [ ] [both] (human) Ask AWS whether price alerts and flyers with affiliate links to stores are allowed for shoppers who asked for them.
@@ -1427,10 +1428,9 @@ The first six share a platform with ToyotaPartsDeal, so its helper should cover 
 ### Environments
 - [ ] [backend] Set up staging and production environments.
   Needs a human with the hosting account: write the hosting config for the API and worker (none is in the repo), then create the apps, databases and secrets.
-  Production: `deploy.sh` and `docker-compose.prod.yml` are written and tested on a clean Ubuntu 24.04; running it on the InterServer machine needs a human.
-- [ ] [frontend] Write the hosting config for the platform chosen in Phase 20 (Vercel project settings, or `output: 'standalone'` with a Dockerfile next to the API).
-  Vercel needs no repo file (its project settings are the human step); hosting it next to the API would add `output: 'standalone'` and a compose service once the platform is chosen.
-  Waiting for the platform choice (human).
+  Production: `deploy.sh` and `docker-compose.prod.yml` are written and tested on a clean Ubuntu 24.04; the owner deployed it to the InterServer machine on 2026-12-31.
+- [x] [frontend] Write the hosting config for the platform chosen in Phase 20.
+  Vercel, which needs no file in the repo: its variables are the human step below, listed in the frontend's runbook.
   Done meanwhile: the CSP nonce is compiled into the build, because the file it was read from would have been missing on a hosted build and scripts would have been blocked.
 - [x] [frontend] Add a `/api/health` route for the platform's health checks.
 - [ ] [frontend] (human) Create staging and production environments with their environment variables and secrets.
