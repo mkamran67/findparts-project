@@ -72,7 +72,8 @@ fi
 if [ "$($DOCKER compose exec -T db psql -U findparts -d findparts -tAc 'SELECT count(engine) FROM vehicle')" = "0" ]; then
     uv run findparts seed engines
 fi
-uv run findparts seed demo
+# The demo pages are served on this machine, so only the scraper beside them can read them.
+FINDPARTS_SCRAPER_URL=http://localhost:8010 uv run findparts seed demo
 
 log "done"
 echo "  api      http://localhost:8000  (readiness: /ready)"

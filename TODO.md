@@ -1001,7 +1001,7 @@ Each repo tests as if the other does not exist: the scraper against its own copi
   Done: `docker/scraper.Dockerfile` in the scraper repo carries Camoucat and the browser's system libraries; the worker image loses both. Compose builds the scraper from the sibling repo and publishes it on host port 8010, because the API owns 8000; `setup.sh` clones the scraper repo when missing and starts it beside the rest. On the host, `FINDPARTS_SCRAPER_URL` now points at 8010.
   Proven on the running stack: a real carid price crawl went worker -> scraper -> browser -> carid.com and cataloged two products, and the canary read a store page through the service. The worker now registers the demo store files too, so a seeded demo store is no longer "no store file".
   `deploy.sh` in the scraper repo deploys it on a Linux machine: checks docker, git and curl, pulls the latest code, builds the image and replaces the running container.
-  Scraper production home decided: its own Linux machine at http://findparts.gleeze.com:8010, no CI/CD there - `deploy.sh` in the scraper repo gets it up and running; health and /stores verified on it. The backend takes that URL as its FINDPARTS_SCRAPER_URL secret; the runbook carries the command. Compose remains the dev-on-a-box path; Fly hosts the api and worker only.
+  Scraper production home decided: its own Linux machine at http://findparts.gleeze.com:8010, no CI/CD there - `deploy.sh` in the scraper repo gets it up and running; health and /stores verified on it. The backend takes that URL as its FINDPARTS_SCRAPER_URL secret; the runbook carries the command. Compose remains the dev-on-a-box path.
 
 # Part 3 - Needs a person, an account or a store's approval
 
@@ -1027,9 +1027,9 @@ Store applications can be sent at any time, and the sooner the better, because a
 
 ### Hosting and vendors
 - [ ] [both] (human) Choose hosting for the API, worker, Postgres and the frontend, keeping the frontend close to the API, in the same region, so server-rendered pages stay fast.
-  Backend: accepted on 2026-12-27 in [ADR 0006](findparts-backend/docs/adr/0006-hosting.md) (Fly.io with managed Postgres).
+  Backend: accepted on 2026-12-27 in [ADR 0006](findparts-backend/docs/adr/0006-hosting.md) (Fly.io with managed Postgres), superseded on 2026-12-31 by [ADR 0015](findparts-backend/docs/adr/0015-hosting-on-one-machine.md): one InterServer Ubuntu machine.
   Frontend recommendation: Vercel, which supports Cache Components and Partial Prerendering with no extra work.
-  Frontend alternative: Fly.io next to the API (ADR 0006) with `output: 'standalone'`, accepting that a shared cache handler is needed once there is more than one instance.
+  Frontend alternative: next to the API on the same machine (ADR 0015) with `output: 'standalone'`, accepting that a shared cache handler is needed once there is more than one instance.
 - [x] [both] (human) Choose an email provider.
   Picked: Amazon SES, sending from the owner's domain findparts.org, which is connected close to production (Phase 23).
 - [ ] [both] (human) Ask AWS whether price alerts and flyers with affiliate links to stores are allowed for shoppers who asked for them.
@@ -1427,9 +1427,9 @@ The first six share a platform with ToyotaPartsDeal, so its helper should cover 
 ### Environments
 - [ ] [backend] Set up staging and production environments.
   Needs a human with the hosting account: write the hosting config for the API and worker (none is in the repo), then create the apps, databases and secrets.
-  The configs are written (`fly.api.toml`, `fly.worker.toml`); the apps, databases and secrets need the account.
-- [ ] [frontend] Write the hosting config for the platform chosen in Phase 20 (Vercel project settings, or `output: 'standalone'` with a Dockerfile and a Fly app).
-  Vercel needs no repo file (its project settings are the human step); the Fly branch would add `output: 'standalone'` and a `fly.toml` once the platform is chosen.
+  Production: `deploy.sh` and `docker-compose.prod.yml` are written and tested on a clean Ubuntu 24.04; running it on the InterServer machine needs a human.
+- [ ] [frontend] Write the hosting config for the platform chosen in Phase 20 (Vercel project settings, or `output: 'standalone'` with a Dockerfile next to the API).
+  Vercel needs no repo file (its project settings are the human step); hosting it next to the API would add `output: 'standalone'` and a compose service once the platform is chosen.
   Waiting for the platform choice (human).
   Done meanwhile: the CSP nonce is compiled into the build, because the file it was read from would have been missing on a hosted build and scripts would have been blocked.
 - [x] [frontend] Add a `/api/health` route for the platform's health checks.
@@ -1450,7 +1450,7 @@ The first six share a platform with ToyotaPartsDeal, so its helper should cover 
 ### Backend data safety
 - [x] [backend] Run migrations automatically and safely on deploy.
   Partly written (Alembic advisory lock, `/ready` checks the migration head, expand/contract rules in the runbook); the advisory lock and readiness check are tested; the hosting config still needs a release step that runs `alembic upgrade head` before new machines start.
-  Done: `fly.api.toml` carries `release_command = 'alembic upgrade head'`, so migrations run before new machines serve.
+  Done: `deploy.sh` runs `alembic upgrade head` before it replaces the API and the worker.
 - [x] [backend] Daily database backups with a tested restore.
   Done: `scripts/backup.sh` and `scripts/restore.sh` are tested end to end (`tests/integration/test_backup_restore.py`),
   and `scripts/verify_restore.py` checks the migration head and the row counts of a restored database. Running
