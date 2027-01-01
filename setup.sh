@@ -48,8 +48,8 @@ uv sync --frozen --extra browser  # the browser fetcher crawls CARiD and PartsGe
 # The seed commands below run on the host and read it. Never overwrite one that exists.
 [ -f .env ] || cp .env.example .env
 
-log "starting the backend: database, mail, migrations, api, sign-in and worker"
-$DOCKER compose --profile app up -d --build db mail migrate api signin worker
+log "starting the backend: database, mail, migrations, api, sign-in, worker and demo stores"
+$DOCKER compose --profile app up -d --build db mail migrate api signin worker demo-stores
 
 log "waiting for the database to accept connections"
 for _ in $(seq 1 60); do

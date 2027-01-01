@@ -1006,6 +1006,26 @@ Each repo tests as if the other does not exist: the scraper against its own copi
   `deploy.sh` in the scraper repo deploys it on a Linux machine: checks docker, git and curl, pulls the latest code, builds the image and replaces the running container.
   Scraper production home decided: its own Linux machine at http://findparts.gleeze.com:8010, no CI/CD there - `deploy.sh` in the scraper repo gets it up and running; health and /stores verified on it. The backend takes that URL as its FINDPARTS_SCRAPER_URL secret; the runbook carries the command. Compose remains the dev-on-a-box path.
 
+## Phase 27 - An admin page that starts, watches and corrects scrapes
+
+Until now the admin pages only read: a crawl could be started from the command line or the schedule alone, a running crawl showed nothing until it ended, and the next crawl overwrote anything a person changed.
+Like Phase 26 it is numbered after Part 3's phases but belongs to Part 2: it needs nothing from a person.
+Deploy the scraper first, then the backend, then the frontend.
+
+- [x] [scraper] `GET /scrapes/{id}` says how far a running scrape is: pages fetched, products found and errors so far.
+- [x] [backend] `POST /v1/admin/scrapes` starts a catalog, prices or deals crawl of one store or of every enabled store, and answers per store: queued, already queued, disabled, daily budget spent, or no deals page.
+- [x] [backend] A running crawl saves its stage (reading or saving) and its progress every few seconds, and tolerates a scraper that sends none.
+- [x] [backend] `GET /v1/admin/scrapes/current` lists the running and queued crawls, and says when nothing is picking them up.
+- [x] [backend] `crawl_run_item` keeps what each run did to each product or deal, for 90 days; `GET /v1/admin/runs/{id}/items` pages through it by outcome, and the runs carry their new, updated, price-change, review and removed counts.
+- [x] [backend] Admin search over parts, listings and store deals, including hidden ones.
+- [x] [backend] Edit a part, a listing or a store deal; a correction is kept beside the store's value, survives the next crawl, can be undone, and is refused when the row changed since it was opened.
+- [x] [backend] The demo stores stay crawlable after seeding (the open bug in `ISSUES.md`).
+- [x] [frontend] `/admin`: start a scrape, watch the current ones live, recent scrapes, and links to every admin page; "Scrape now" on each row of `/admin/stores`.
+- [x] [frontend] The items of a run on its page, each linking to its edit page.
+- [x] [frontend] `/admin/catalog`: search and edit forms, a "corrected" mark and "Use the store's value"; every scrape start and edit goes to the admin action log.
+- [x] [both] Migrations up and down, the OpenAPI spec and types, and the guard, axe, keyboard and visual tests cover the new pages.
+- [x] [both] Browser walk: start one demo store, watch it, open its items, correct a price, scrape again, and the correction holds.
+
 # Part 3 - Needs a person, an account or a store's approval
 
 All of this is still needed before production; it comes later only so that it does not hold up Part 2.
