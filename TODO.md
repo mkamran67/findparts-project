@@ -325,8 +325,9 @@ Every backend change keeps the API conventions in [ADR 0008](findparts-backend/d
   Measured per page in `docs/performance.md`; every page is inside the JavaScript budget.
 
 ### Security and privacy
-- [x] [frontend] Security headers: Content-Security-Policy with nonces, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`, each covered by a test.
-  `src/proxy.ts` sets them and stamps the CSP nonce into prerendered HTML; `e2e/security.spec.ts` covers each header.
+- [x] [frontend] Security headers: Content-Security-Policy, `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`, each covered by a test.
+  `src/proxy.ts` sets them; `e2e/security.spec.ts` covers each header.
+  Changed on 2027-01-01: no nonce, because cached pages cannot carry one and the live site's scripts were blocked (the frontend's runbook, "Known limits").
 - [x] [frontend] Never render a store URL that is not `http(s)`.
   Buy links go through `GET /v1/go/{listing}`, which only follows the listing's own `http(s)` URL.
 - [x] [frontend] `npm audit` in `npm run check`, failing on high-severity issues.
@@ -1433,7 +1434,6 @@ The first six share a platform with ToyotaPartsDeal, so its helper should cover 
   Production: `deploy.sh` and `docker-compose.prod.yml` are written and tested on a clean Ubuntu 24.04; the owner deployed it to the InterServer machine on 2026-12-31.
 - [x] [frontend] Write the hosting config for the platform chosen in Phase 20.
   Vercel, which needs no file in the repo: its variables are the human step below, listed in the frontend's runbook.
-  Done meanwhile: the CSP nonce is compiled into the build, because the file it was read from would have been missing on a hosted build and scripts would have been blocked.
 - [x] [frontend] Add a `/api/health` route for the platform's health checks.
 - [ ] [frontend] (human) Create staging and production environments with their environment variables and secrets.
 - [ ] [frontend] (human) Point the domains at them, with TLS, and set `NEXT_PUBLIC_SITE_URL` to each.
