@@ -337,6 +337,7 @@ Every backend change keeps the API conventions in [ADR 0008](findparts-backend/d
 - [x] [frontend] Report Core Web Vitals from real users.
   Action: LCP, CLS and INP are sent to our own `/api/vitals` and written as one log line each; the runbook has the command for the 75th percentile.
   Decision: no analytics vendor, no cookie and nothing about the shopper, only the path without its query.
+  Changed on 2027-01-01: visits are also counted by Vercel Web Analytics (owner's decision), with no cookie, no queries and no admin pages.
 - [x] [frontend] Structured server logs with request IDs.
   `src/proxy.ts` logs one JSON line per request, keyed by the request id it also forwards to the API.
 
@@ -1040,8 +1041,8 @@ Store applications can be sent at any time, and the sooner the better, because a
   Then run the labelled posts of Phase 19 in the live suite, and adjust until it passes.
 - [ ] [both] (human) Name the admins and where their alerts go.
 - [ ] [frontend] Cookie consent, if Phase 20 picks analytics that need it.
-  Not needed today: the site has no analytics vendor and sets nothing that needs consent.
-  Stays open until the analytics choice in this phase is made by a person.
+  The analytics chosen on 2027-01-01, Vercel Web Analytics, sets no cookie.
+  Stays open until a person decides whether a banner is needed.
 - [ ] [frontend] Error reporting for server and browser (for example Sentry), with source maps uploaded on build and a test error seen in the dashboard.
   Partly done: server errors are logged with the request id and the reference the shopper sees (`onRequestError` in `src/instrumentation.ts`).
   Waiting for a vendor account: browser errors, source maps and the test error in a dashboard.
@@ -1059,6 +1060,7 @@ Store applications can be sent at any time, and the sooner the better, because a
   Either change the UI order (no backend work) or add year-first endpoints.
 - [ ] [frontend] (human) Provide the brand assets: logo, favicon set, social image, and licensed photography to replace the AI-generated `readdy.ai` placeholders.
 - [ ] [frontend] (human) Choose analytics and error-reporting vendors, and whether a cookie consent banner is needed.
+  Analytics: Vercel Web Analytics, chosen on 2027-01-01.
 - [ ] [both] (human) Approve the privacy page and terms for accounts, deal emails and shopper posts, including that usernames are public, that usernames and posts are checked by an outside AI service, and that Amazon delivers our emails and may store and scan them.
 
 ### Store terms and access
