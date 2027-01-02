@@ -1498,24 +1498,24 @@ The first six share a platform with ToyotaPartsDeal, so its helper should cover 
 Launchpad is the private dashboard that shows the state of every project, and it reads `GET /health-info` from each one.
 The endpoint is private: only Launchpad calls it, with its own token.
 
-- [ ] [backend] Add `GET /health-info` in `src/findparts/api/routes/platform.py`, and leave `/health` and `/ready` as they are, test first.
+- [x] [backend] Add `GET /health-info` in `src/findparts/api/routes/platform.py`, and leave `/health` and `/ready` as they are, test first.
   It returns JSON with `service` (`findparts-backend`), `version`, `commit`, `deployedAt`, `startedAt` (when the process started), `status` and `checks`.
   `status` is `ok`, `degraded` or `down`; each check has `name`, `status` and `latencyMs`; times are ISO 8601 in UTC, and unknown values are null.
-- [ ] [backend] Require `Authorization: Bearer <HEALTH_INFO_TOKEN>`, compared in constant time.
+- [x] [backend] Require `Authorization: Bearer <HEALTH_INFO_TOKEN>`, compared in constant time.
   A wrong or missing token, or no token configured, answers the same 404 as an unknown route.
-- [ ] [backend] Checks: `database` and `migrations` with the logic of `/ready`, plus `signin` and `scraper` by calling their `/health` from the API, each with a timeout of 2 seconds.
+- [x] [backend] Checks: `database` and `migrations` with the logic of `/ready`, plus `signin` and `scraper` by calling their `/health` from the API, each with a timeout of 2 seconds.
   The scraper is public over plain HTTP, so Launchpad never sends it a token and reads its state here; a failing scraper makes the status `degraded`, not `down`.
-- [ ] [backend] Record the commit and the deploy time in `deploy.sh`, and pass them to the API container.
-- [ ] [backend] An authorized request answers 200 even when `status` is `down`, with `Cache-Control: no-store`, and never returns secrets, user data, hostnames or raw errors.
+- [x] [backend] Record the commit and the deploy time in `deploy.sh`, and pass them to the API container.
+- [x] [backend] An authorized request answers 200 even when `status` is `down`, with `Cache-Control: no-store`, and never returns secrets, user data, hostnames or raw errors.
 - [ ] [backend] (human) Create the token with `openssl rand -hex 32`, set it where this service runs, and add the same value to Launchpad.
-- [ ] [frontend] Add `GET /health-info` as `src/app/health-info/route.ts`, calling `await connection()` first like `/api/health` does, test first.
+- [x] [frontend] Add `GET /health-info` as `src/app/health-info/route.ts`, calling `await connection()` first like `/api/health` does, test first.
   It returns JSON with `service` (`findparts-frontend`), `version`, `commit`, `deployedAt`, `startedAt` (always null here, because the host is serverless), `status` and `checks`.
   `status` is `ok`, `degraded` or `down`; each check has `name`, `status` and `latencyMs`; times are ISO 8601 in UTC, and unknown values are null.
-- [ ] [frontend] Require `Authorization: Bearer <HEALTH_INFO_TOKEN>`, compared in constant time.
+- [x] [frontend] Require `Authorization: Bearer <HEALTH_INFO_TOKEN>`, compared in constant time.
   A wrong or missing token, or no token configured, answers the same 404 as an unknown route.
-- [ ] [frontend] Check: `api`, by calling the backend's `/health` with a timeout of 2 seconds; a failure makes the status `degraded`.
-- [ ] [frontend] Take `commit` from `VERCEL_GIT_COMMIT_SHA`, `version` from `package.json`, and write `deployedAt` at build time through `env` in the Next config, because Vercel has no variable for it.
-- [ ] [frontend] An authorized request answers 200 even when `status` is `down`, with `Cache-Control: no-store`, and never returns secrets, user data, hostnames or raw errors.
+- [x] [frontend] Check: `api`, by calling the backend's `/health` with a timeout of 2 seconds; a failure makes the status `degraded`.
+- [x] [frontend] Take `commit` from `VERCEL_GIT_COMMIT_SHA`, `version` from `package.json`, and write `deployedAt` at build time through `env` in the Next config, because Vercel has no variable for it.
+- [x] [frontend] An authorized request answers 200 even when `status` is `down`, with `Cache-Control: no-store`, and never returns secrets, user data, hostnames or raw errors.
 - [ ] [frontend] (human) Create the token with `openssl rand -hex 32`, set it where this service runs, and add the same value to Launchpad.
 
 ## Phase 24 - Ready for production
